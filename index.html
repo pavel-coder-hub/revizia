@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ревизия склада</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1d21;--mut:#6b7280;--ac:#1d6fe8;--ok:#16a34a;--bad:#dc2626;--bd:#d9dce1}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--tx:#eceef2;--mut:#9aa1ad;--ac:#5b9bff;--ok:#4ade80;--bad:#f87171;--bd:#343842}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+.tabs{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
+.tabs button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mut);font-size:15px;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
+section{display:none;padding:12px}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+button.b,input,select{font-size:17px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);width:100%}
+button.b{background:var(--ac);color:#fff;border:0;font-weight:600;margin-top:8px}
+button.b.g{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+label{display:block;color:var(--mut);font-size:13px;margin:8px 0 3px}
+video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:cover}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.it{padding:9px 0;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;gap:8px}
+.it small{color:var(--mut)}.m{color:var(--mut);font-size:14px}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
+#modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
+.big{font-size:20px;font-weight:600;margin:4px 0}
+#msg{min-height:22px;font-size:14px}
+</style></head><body>
+<div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2">Список</button><button data-t="s3">Экспорт</button></div>
+
+<section id="s0" class="on">
+<div class="card"><label>CSV-файл из 1С</label><input type="file" id="file" accept=".csv,.txt,.tsv">
+<div id="finfo" class="m" style="margin-top:8px"></div></div>
+<div class="card" id="map" style="display:none">
+<label><input type="checkbox" id="hdr" checked style="width:auto;margin-right:6px">Первая строка — заголовки</label>
+<label>Колонка со штрих-кодом</label><select id="cBc"></select>
+<label>Колонка с названием</label><select id="cNm"></select>
+<label>Колонка с учётным остатком</label><select id="cSt"></select>
+<button class="b" id="apply">Применить и начать</button></div>
+<div class="card"><label><input type="checkbox" id="blind" style="width:auto;margin-right:6px">Слепая ревизия (не показывать учётный остаток)</label>
+<button class="b g" id="reset" style="color:var(--bad)">Очистить всё и начать заново</button></div>
+</section>
+
+<section id="s1">
+<video id="vid" playsinline muted style="display:none"></video>
+<button class="b" id="cam" style="font-size:20px;padding:16px">📷 Сканировать</button>
+<button class="b g" id="stopcam" style="display:none">Отмена</button>
+<div id="msg"></div>
+<label>Штрих-код или часть названия (сканер / вручную)</label>
+<input id="man" inputmode="search" autocomplete="off" placeholder="Введите и нажмите Enter">
+<div id="found"></div>
+</section>
+
+<section id="s2"><div class="card"><div id="stat" class="m"></div><input id="flt" placeholder="Фильтр по названию" style="margin-top:8px"></div><div class="card" id="list"></div></section>
+
+<section id="s3"><div class="card">
+<label>Кодировка файла</label><select id="enc"><option value="1251">Windows-1251 (для 1С 7.7)</option><option value="utf">UTF-8</option></select>
+<label>Разделитель</label><select id="sep"><option value=";">;</option><option value="&#9;">Tab</option><option value=",">,</option></select>
+<label><input type="checkbox" id="onlyc" checked style="width:auto;margin-right:6px">Только посчитанные позиции</label>
+<button class="b" id="exp">Скачать CSV</button></div></section>
+
+<div id="modal"><div class="sheet">
+<div class="m" id="mbc"></div><div class="big" id="mnm"></div><div class="m" id="mst"></div><div class="m" id="mcur"></div>
+<input id="qty" type="number" inputmode="decimal" step="any" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px">
+<div class="row"><button class="b" id="mrep">Записать</button><button class="b g" id="madd">+ Добавить</button></div>
+<button class="b g" id="mcan">Отмена</button></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let S={headers:[],rows:[],c:{bc:0,nm:1,st:2},hdr:true,counts:{},blind:false},raw=null,idx={},cur=-1;
+function save(){try{localStorage.setItem('rev1',JSON.stringify(S))}catch(e){$('finfo').textContent='Не удалось сохранить: память заполнена'}}
+function load(){try{const j=localStorage.getItem('rev1');if(j)S=JSON.parse(j)}catch(e){}}
+function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
+function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
+// tabs
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();if(b.dataset.t!=='s1')stopCam()});
+// csv
+function parseCSV(t){const d=(()=>{const l=t.split('\n')[0];const c={';':0,'\t':0,',':0};for(const ch of l)if(ch in c)c[ch]++;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]})();
+const r=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
+if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+else if(ch==='"')q=true;else if(ch===d){row.push(f);f=''}
+else if(ch==='\n'){row.push(f.replace(/\r$/,''));r.push(row);row=[];f=''}else f+=ch}
+if(f||row.length){row.push(f);r.push(row)}return r.filter(x=>x.some(v=>v.trim()))}
+function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('windows-1251').decode(buf)}}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{raw=parseCSV(decode(fr.result).replace(/^\uFEFF/,''));
+$('finfo').textContent='Строк в файле: '+raw.length;fillMap()};fr.readAsArrayBuffer(f)};
+function fillMap(){if(!raw||!raw.length)return;$('map').style.display='block';const h=$('hdr').checked,n=raw[0].length;
+const opts=raw[0].map((v,i)=>`<option value="${i}">${i+1}. ${h?v:('пример: '+v)}</option>`).join('');
+['cBc','cNm','cSt'].forEach((id,k)=>{$(id).innerHTML=opts;$(id).value=Math.min(k,n-1)})}
+$('hdr').onchange=fillMap;
+$('apply').onclick=()=>{const h=$('hdr').checked;S.hdr=h;S.headers=h?raw[0]:raw[0].map((_,i)=>'Колонка '+(i+1));S.rows=h?raw.slice(1):raw;
+S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value};S.counts={};save();build();$('finfo').textContent='Загружено товаров: '+S.rows.length;document.querySelector('[data-t=s1]').click()};
+$('blind').onchange=()=>{S.blind=$('blind').checked;save()};
+$('reset').onclick=()=>{if(confirm('Удалить загруженный файл и все результаты подсчёта?')){S={headers:[],rows:[],c:{bc:0,nm:1,st:2},hdr:true,counts:{},blind:false};save();build();$('finfo').textContent='Очищено'}};
+function build(){idx={};S.rows.forEach((r,i)=>{(r[S.c.bc]||'').split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
+const num=v=>{const n=parseFloat(String(v||'').replace(/[\s\u00a0]/g,'').replace(',','.'));return isNaN(n)?0:n};
+// find
+function lookup(q){q=q.trim();if(!q)return;if(idx[q]!==undefined){beep(true);openItem(idx[q]);return true}
+const lq=q.toLowerCase(),res=[];for(let i=0;i<S.rows.length&&res.length<20;i++)if((S.rows[i][S.c.nm]||'').toLowerCase().includes(lq))res.push(i);
+const fd=$('found');fd.innerHTML='';
+if(!res.length){beep(false);toast('Не найдено: '+q);return false}
+if(res.length===1&&/^\d{6,}$/.test(q)===false){openItem(res[0]);return true}
+toast('Найдено совпадений: '+res.length+' (показаны первые 20)',true);
+res.forEach(i=>{const d=document.createElement('div');d.className='it';d.innerHTML=`<div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}</small></div>`;d.onclick=()=>openItem(i);fd.appendChild(d)});return false}
+function esc(s){return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+$('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').value;$('man').value='';lookup(v)}};
+// modal
+function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
+$('mst').textContent=S.blind?'':'По учёту: '+r[S.c.st];const c=S.counts[i];$('mcur').textContent=c!==undefined?'Уже посчитано: '+c:'';
+$('qty').value='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
+function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML=''}
+function commit(add){const v=$('qty').value;if(v==='')return;const n=num(v);S.counts[cur]=add?num(S.counts[cur])+n:n;save();toast('Записано: '+S.rows[cur][S.c.nm]+' = '+S.counts[cur],true);closeM()}
+$('mrep').onclick=()=>commit(false);$('madd').onclick=()=>commit(true);$('mcan').onclick=closeM;
+$('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
+// list
+function renderList(){const f=$('flt').value.toLowerCase(),keys=Object.keys(S.counts).map(Number).reverse();
+$('stat').textContent='Посчитано позиций: '+keys.length+' из '+S.rows.length;
+$('list').innerHTML=keys.filter(i=>!f||(S.rows[i][S.c.nm]||'').toLowerCase().includes(f)).slice(0,300).map(i=>{const d=S.counts[i]-num(S.rows[i][S.c.st]);
+return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b>${S.counts[i]}</b>${S.blind?'':`<br><small style="color:${d?'var(--bad)':'var(--ok)'}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
+$('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
+$('flt').oninput=renderList;
+// camera
+let stream=null,timer=null,det=null,stopScanLoop=false,last='',lastT=0;
+$('cam').onclick=async()=>{
+if(!('BarcodeDetector' in window)){toast('Камера-сканер не поддерживается этим браузером. Используйте поле ввода или Bluetooth-сканер.');return}
+try{det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','codabar']});
+if(stream)return;last='';lastT=0;stopScanLoop=false;
+stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('vid').srcObject=stream;
+$('vid').style.display='block';$('cam').style.display='none';$('stopcam').style.display='block';await $('vid').play();
+clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return;try{const b=await det.detect($('vid'));if(b.length){const c=b[0].rawValue,t=Date.now();if(c===last&&t-lastT<2500)return;last=c;lastT=t;lookup(c)}}catch(e){}},250);toast('Наведите камеру на штрих-код',true)}
+catch(e){toast('Нет доступа к камере: '+e.message)}};
+function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
+$('stopcam').onclick=stopCam;
+// export
+function enc1251(s){const o=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);o[i]=c<128?c:(c>=0x410&&c<=0x44F)?c-0x350:c===0x401?0xA8:c===0x451?0xB8:c===0x2116?0xB9:63}return o}
+$('exp').onclick=()=>{const sep=$('sep').value,q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const out=[[...S.headers,'Факт','Разница'].map(q).join(sep)];
+S.rows.forEach((r,i)=>{const c=S.counts[i];if(c===undefined&&$('onlyc').checked)return;
+out.push([...r,c===undefined?'':c,c===undefined?'':Math.round((c-num(r[S.c.st]))*1000)/1000].map(q).join(sep))});
+const txt=out.join('\r\n'),data=$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt;
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
+a.download='revizia_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
+load();build();$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+S.rows.length+', посчитано: '+Object.keys(S.counts).length;
+</script></body></html>
