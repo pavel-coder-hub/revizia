@@ -65,6 +65,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <section id="s3"><div class="card">
 <label>Кодировка файла</label><select id="enc"><option value="utf">UTF-8 (как у вашего файла)</option><option value="1251">Windows-1251</option></select>
 <label>Разделитель</label><select id="sep"><option value=";">;</option><option value="&#9;">Tab</option><option value=",">,</option></select>
+<label>Формула разницы</label><select id="dfm"><option value="a">Учёт − факт − бой/брак (недостача со знаком «+»)</option><option value="b">Факт + бой/брак − учёт (недостача со знаком «−»)</option></select>
 <label><input type="checkbox" id="onlyc" style="width:auto;margin-right:6px">Убрать из файла непосчитанные товары</label>
 <button class="b" id="exp">Скачать CSV</button></div></section>
 
@@ -136,7 +137,7 @@ $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 // list
 function renderList(){const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad)])].map(Number).sort((a,b)=>b-a);
 $('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems();
-$('list').innerHTML=keys.filter(i=>!f||(S.rows[i][S.c.nm]||'').toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:c-num(S.rows[i][S.c.st]);
+$('list').innerHTML=keys.filter(i=>!f||(S.rows[i][S.c.nm]||'').toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:diffOf(i);
 return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b>${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--bad)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${d?'var(--bad)':'var(--ok)'}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
 $('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
 $('flt').oninput=renderList;
@@ -152,6 +153,10 @@ clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return
 catch(e){toast('Нет доступа к камере: '+e.message)}};
 function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
+// difference formula
+function diffOf(i){const c=S.counts[i];if(c===undefined)return;const t=c+num(S.bad[i]),st=num(S.rows[i][S.c.st]);return $('dfm').value==='b'?t-st:st-t}
+try{$('dfm').value=localStorage.getItem('rev_dm')||'a'}catch(e){}
+$('dfm').onchange=()=>{try{localStorage.setItem('rev_dm',$('dfm').value)}catch(e){}renderList()};
 // mode: fact / defect
 let BAD=false;
 function setMode(b){BAD=b;$('mFact').classList.toggle('sel',!b);$('mBad').classList.toggle('sel',b);$('qty').placeholder=b?'Количество боя / брака':'Фактическое количество'}
@@ -175,7 +180,7 @@ if(S.hdr){S.pre.forEach(r=>out.push(ln(r)));out.push(ln(H))}
 S.rows.forEach((r,i)=>{if(!(r[S.c.bc]||'').trim()){out.push(ln(r));return}
 const c=S.counts[i],d=S.bad[i];if(c===undefined&&d===undefined&&$('onlyc').checked)return;
 r=r.slice();while(r.length<H.length)r.push('');
-if(c!==undefined){r[fc]=fm(c);r[dc]=fm(c-num(r[S.c.st]))}if(d!==undefined&&bd>=0)r[bd]=fm(d);out.push(ln(r))});
+if(c!==undefined){r[fc]=fm(c);r[dc]=fm(diffOf(i))}if(d!==undefined&&bd>=0)r[bd]=fm(d);out.push(ln(r))});
 const txt=out.join('\r\n'),data=$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt;
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
 a.download='revizia_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
