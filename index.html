@@ -26,7 +26,8 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
 #modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
 .big{font-size:20px;font-weight:600;margin:4px 0}
-#kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}#qerr{color:var(--bad);font-size:14px;min-height:18px}
+#kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.b.g.seg.sel{background:var(--ac);color:#fff;border:1px solid var(--ac)}
+#qerr{color:var(--bad);font-size:14px;min-height:18px}
 #msg{min-height:22px;font-size:14px}
 </style></head><body>
 <div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2">Список</button><button data-t="s3">Экспорт</button></div>
@@ -41,6 +42,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <label>Колонка с названием</label><select id="cNm"></select>
 <label>Колонка с учётным остатком (в штуках)</label><select id="cSt"></select>
 <label>Куда записывать факт</label><select id="cFc"></select>
+<label>Куда записывать бой / брак</label><select id="cBd"></select>
 <label>Куда записывать разницу</label><select id="cDf"></select>
 <button class="b" id="apply">Применить и начать</button></div>
 <div class="card"><label><input type="checkbox" id="blind" style="width:auto;margin-right:6px">Слепая ревизия (не показывать учётный остаток)</label>
@@ -68,15 +70,16 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 
 <div id="modal"><div class="sheet">
 <div class="m" id="mbc"></div><div class="big" id="mnm"></div><div class="m" id="mst"></div><div class="m" id="mcur"></div>
+<div class="row"><button type="button" class="b g seg sel" id="mFact">Факт</button><button type="button" class="b g seg" id="mBad">Бой / брак</button></div>
 <input id="qty" type="text" inputmode="none" autocomplete="off" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px"><div id="qerr"></div><div id="kp"></div>
 <div class="row"><button class="b" id="mrep">Записать</button><button class="b g" id="madd">+ Добавить</button></div>
 <button class="b g" id="mcan">Отмена</button></div></div>
 
 <script>
 const $=id=>document.getElementById(id);
-let detEnc='utf',S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},blind:false},raw=null,idx={},cur=-1;
+let detEnc='utf',S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false},raw=null,idx={},cur=-1;
 function save(){try{localStorage.setItem('rev2',JSON.stringify(S))}catch(e){$('finfo').textContent='Не удалось сохранить: память заполнена'}}
-function load(){try{const j=localStorage.getItem('rev2');if(j)S=JSON.parse(j)}catch(e){}}
+function load(){try{const j=localStorage.getItem('rev2');if(j){S=JSON.parse(j);S.bad=S.bad||{};if(S.c&&S.c.bd===undefined)S.c.bd=(S.headers||[]).findIndex(h=>/бой|брак/i.test(h))}}catch(e){}}
 function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
 function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
 // tabs
@@ -101,15 +104,15 @@ set('cBc',opts,h?find(/штрих/i,Math.min(2,n-1)):0);
 set('cNm',opts,h?find(/наимен|товар|номенкл/i,Math.min(1,n-1)):Math.min(1,n-1));
 set('cSt',opts,h?find(/остаток\s*ед/i,find(/остаток/i,Math.min(2,n-1))):Math.min(2,n-1));
 const nw='<option value="-1">— добавить новую колонку в конец —</option>';
-set('cFc',nw+opts,h?find(/факт/i,-1):-1);set('cDf',nw+opts,h?find(/разниц/i,-1):-1)}
+set('cFc',nw+opts,h?find(/факт/i,-1):-1);set('cBd',nw+opts,h?find(/бой|брак/i,-1):-1);set('cDf',nw+opts,h?find(/разниц/i,-1):-1)}
 $('hdr').onchange=()=>fillMap();$('hrow').onchange=()=>fillMap();
 $('apply').onclick=()=>{const h=$('hdr').checked,hi=h?Math.max(0,(+$('hrow').value||1)-1):-1;
 S.hdr=h;S.pre=h?raw.slice(0,hi):[];S.headers=h?raw[hi]:raw[0].map((_,i)=>'Колонка '+(i+1));S.rows=raw.slice(hi+1);
-S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,dc:+$('cDf').value};
-S.enc=detEnc;$('enc').value=detEnc;S.counts={};save();build();$('finfo').textContent='Загружено товаров: '+nItems();document.querySelector('[data-t=s1]').click()};
+S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,dc:+$('cDf').value,bd:+$('cBd').value};
+S.enc=detEnc;$('enc').value=detEnc;S.counts={};S.bad={};save();build();$('finfo').textContent='Загружено товаров: '+nItems();document.querySelector('[data-t=s1]').click()};
 const nItems=()=>S.rows.filter(r=>(r[S.c.bc]||'').trim()).length;
 $('blind').onchange=()=>{S.blind=$('blind').checked;save()};
-$('reset').onclick=()=>{if(confirm('Удалить загруженный файл и все результаты подсчёта?')){S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},blind:false};save();build();$('finfo').textContent='Очищено'}};
+$('reset').onclick=()=>{if(confirm('Удалить загруженный файл и все результаты подсчёта?')){S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false};save();build();$('finfo').textContent='Очищено'}};
 function build(){idx={};S.rows.forEach((r,i)=>{(r[S.c.bc]||'').split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
 const num=v=>{const n=parseFloat(String(v||'').replace(/[\s\u00a0]/g,'').replace(',','.'));return isNaN(n)?0:n};
 // find
@@ -124,17 +127,17 @@ function esc(s){return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;
 $('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').value;$('man').value='';lookup(v)}};
 // modal
 function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
-$('mst').textContent=S.blind?'':'По учёту: '+r[S.c.st];const c=S.counts[i];$('mcur').textContent=c!==undefined?'Уже посчитано: '+c:'';
+$('mst').textContent=S.blind?'':'По учёту: '+r[S.c.st];const c=S.counts[i],d=S.bad[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:''].filter(Boolean).join(' · ');setMode(false);
 $('qty').value='';$('qerr').textContent='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
 function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML='';setTimeout(focusMan,60)}
-function commit(add){const v=$('qty').value;if(v==='')return;if(v.replace(/\D/g,'').length>=8){$('qerr').textContent='Похоже на штрих-код, а не на количество. Поле очищено.';$('qty').value='';return}const n=num(v);S.counts[cur]=add?num(S.counts[cur])+n:n;save();toast('Записано: '+S.rows[cur][S.c.nm]+' = '+S.counts[cur],true);closeM()}
+function commit(add){const v=$('qty').value;if(v==='')return;if(v.replace(/\D/g,'').length>=8){$('qerr').textContent='Похоже на штрих-код, а не на количество. Поле очищено.';$('qty').value='';return}const n=num(v),T=BAD?S.bad:S.counts;T[cur]=add?num(T[cur])+n:n;save();toast((BAD?'Бой / брак: ':'Записано: ')+S.rows[cur][S.c.nm]+' = '+T[cur],true);closeM()}
 $('mrep').onclick=()=>commit(false);$('madd').onclick=()=>commit(true);$('mcan').onclick=closeM;
 $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 // list
-function renderList(){const f=$('flt').value.toLowerCase(),keys=Object.keys(S.counts).map(Number).reverse();
+function renderList(){const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad)])].map(Number).sort((a,b)=>b-a);
 $('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems();
-$('list').innerHTML=keys.filter(i=>!f||(S.rows[i][S.c.nm]||'').toLowerCase().includes(f)).slice(0,300).map(i=>{const d=S.counts[i]-num(S.rows[i][S.c.st]);
-return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b>${S.counts[i]}</b>${S.blind?'':`<br><small style="color:${d?'var(--bad)':'var(--ok)'}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
+$('list').innerHTML=keys.filter(i=>!f||(S.rows[i][S.c.nm]||'').toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:c-num(S.rows[i][S.c.st]);
+return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b>${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--bad)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${d?'var(--bad)':'var(--ok)'}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
 $('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
 $('flt').oninput=renderList;
 // camera
@@ -149,6 +152,10 @@ clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return
 catch(e){toast('Нет доступа к камере: '+e.message)}};
 function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
+// mode: fact / defect
+let BAD=false;
+function setMode(b){BAD=b;$('mFact').classList.toggle('sel',!b);$('mBad').classList.toggle('sel',b);$('qty').placeholder=b?'Количество боя / брака':'Фактическое количество'}
+$('mFact').onclick=()=>{setMode(false);$('qty').focus()};$('mBad').onclick=()=>{setMode(true);$('qty').focus()};
 // keypad + bluetooth scanner mode
 ['1','2','3','4','5','6','7','8','9','.','0','⌫'].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
 b.onclick=()=>{const q=$('qty');if(k==='⌫')q.value=q.value.slice(0,-1);else if(k!=='.'||(q.value&&!q.value.includes('.')))q.value+=k;$('qerr').textContent=''};$('kp').appendChild(b)});
@@ -163,12 +170,12 @@ $('s1').addEventListener('click',e=>{if(!/INPUT|BUTTON|SELECT/.test(e.target.tag
 function enc1251(s){const o=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);o[i]=c<128?c:(c>=0x410&&c<=0x44F)?c-0x350:c===0x401?0xA8:c===0x451?0xB8:c===0x2116?0xB9:63}return o}
 $('exp').onclick=()=>{const sep=$('sep').value,q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const out=[],ln=a=>a.map(q).join(sep),fm=x=>String(Math.round(x*1000)/1000).replace('.',',');
-let H=S.headers.slice(),fc=S.c.fc,dc=S.c.dc;if(fc<0){fc=H.length;H.push('Факт')}if(dc<0){dc=H.length;H.push('Разница')}
+let H=S.headers.slice(),fc=S.c.fc,dc=S.c.dc;if(fc<0){fc=H.length;H.push('Факт')}if(dc<0){dc=H.length;H.push('Разница')}let bd=S.c.bd===undefined?-1:S.c.bd;if(bd<0&&Object.keys(S.bad).length){bd=H.length;H.push('Бой / брак')}
 if(S.hdr){S.pre.forEach(r=>out.push(ln(r)));out.push(ln(H))}
 S.rows.forEach((r,i)=>{if(!(r[S.c.bc]||'').trim()){out.push(ln(r));return}
-const c=S.counts[i];if(c===undefined&&$('onlyc').checked)return;
+const c=S.counts[i],d=S.bad[i];if(c===undefined&&d===undefined&&$('onlyc').checked)return;
 r=r.slice();while(r.length<H.length)r.push('');
-if(c!==undefined){r[fc]=fm(c);r[dc]=fm(c-num(r[S.c.st]))}out.push(ln(r))});
+if(c!==undefined){r[fc]=fm(c);r[dc]=fm(c-num(r[S.c.st]))}if(d!==undefined&&bd>=0)r[bd]=fm(d);out.push(ln(r))});
 const txt=out.join('\r\n'),data=$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt;
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
 a.download='revizia_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
