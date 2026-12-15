@@ -26,6 +26,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
 #modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
 .big{font-size:20px;font-weight:600;margin:4px 0}
+#kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}#qerr{color:var(--bad);font-size:14px;min-height:18px}
 #msg{min-height:22px;font-size:14px}
 </style></head><body>
 <div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2">Список</button><button data-t="s3">Экспорт</button></div>
@@ -51,6 +52,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <button class="b" id="cam" style="font-size:20px;padding:16px">📷 Сканировать</button>
 <button class="b g" id="stopcam" style="display:none">Отмена</button>
 <div id="msg"></div>
+<label style="color:var(--tx);margin-top:14px"><input type="checkbox" id="hw" style="width:auto;margin-right:6px">Работаю с Bluetooth-сканером</label>
 <label>Штрих-код или часть названия (сканер / вручную)</label>
 <input id="man" inputmode="search" autocomplete="off" placeholder="Введите и нажмите Enter">
 <div id="found"></div>
@@ -66,7 +68,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 
 <div id="modal"><div class="sheet">
 <div class="m" id="mbc"></div><div class="big" id="mnm"></div><div class="m" id="mst"></div><div class="m" id="mcur"></div>
-<input id="qty" type="number" inputmode="decimal" step="any" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px">
+<input id="qty" type="text" inputmode="none" autocomplete="off" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px"><div id="qerr"></div><div id="kp"></div>
 <div class="row"><button class="b" id="mrep">Записать</button><button class="b g" id="madd">+ Добавить</button></div>
 <button class="b g" id="mcan">Отмена</button></div></div>
 
@@ -78,7 +80,7 @@ function load(){try{const j=localStorage.getItem('rev2');if(j)S=JSON.parse(j)}ca
 function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
 function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
 // tabs
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();if(b.dataset.t!=='s1')stopCam()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();setTimeout(focusMan,60);if(b.dataset.t!=='s1')stopCam()});
 // csv
 function parseCSV(t){const d=(()=>{const l=t.split('\n')[0];const c={';':0,'\t':0,',':0};for(const ch of l)if(ch in c)c[ch]++;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]})();
 const r=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
@@ -123,9 +125,9 @@ $('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').v
 // modal
 function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
 $('mst').textContent=S.blind?'':'По учёту: '+r[S.c.st];const c=S.counts[i];$('mcur').textContent=c!==undefined?'Уже посчитано: '+c:'';
-$('qty').value='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
-function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML=''}
-function commit(add){const v=$('qty').value;if(v==='')return;const n=num(v);S.counts[cur]=add?num(S.counts[cur])+n:n;save();toast('Записано: '+S.rows[cur][S.c.nm]+' = '+S.counts[cur],true);closeM()}
+$('qty').value='';$('qerr').textContent='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
+function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML='';setTimeout(focusMan,60)}
+function commit(add){const v=$('qty').value;if(v==='')return;if(v.replace(/\D/g,'').length>=8){$('qerr').textContent='Похоже на штрих-код, а не на количество. Поле очищено.';$('qty').value='';return}const n=num(v);S.counts[cur]=add?num(S.counts[cur])+n:n;save();toast('Записано: '+S.rows[cur][S.c.nm]+' = '+S.counts[cur],true);closeM()}
 $('mrep').onclick=()=>commit(false);$('madd').onclick=()=>commit(true);$('mcan').onclick=closeM;
 $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 // list
@@ -147,6 +149,16 @@ clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return
 catch(e){toast('Нет доступа к камере: '+e.message)}};
 function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
+// keypad + bluetooth scanner mode
+['1','2','3','4','5','6','7','8','9','.','0','⌫'].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
+b.onclick=()=>{const q=$('qty');if(k==='⌫')q.value=q.value.slice(0,-1);else if(k!=='.'||(q.value&&!q.value.includes('.')))q.value+=k;$('qerr').textContent=''};$('kp').appendChild(b)});
+$('qty').oninput=e=>{e.target.value=e.target.value.replace(',','.').replace(/[^0-9.]/g,'')};
+let HW=false;try{HW=localStorage.getItem('rev_hw')==='1'}catch(e){}
+function applyHW(){$('hw').checked=HW;$('man').setAttribute('inputmode',HW?'none':'search')}
+function focusMan(){if(HW&&!$('modal').classList.contains('on')&&document.querySelector('.tabs .on').dataset.t==='s1')$('man').focus()}
+$('hw').onchange=()=>{HW=$('hw').checked;try{localStorage.setItem('rev_hw',HW?'1':'0')}catch(e){}applyHW();focusMan()};
+$('man').onblur=()=>setTimeout(focusMan,300);
+$('s1').addEventListener('click',e=>{if(!/INPUT|BUTTON|SELECT/.test(e.target.tagName))focusMan()});
 // export
 function enc1251(s){const o=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);o[i]=c<128?c:(c>=0x410&&c<=0x44F)?c-0x350:c===0x401?0xA8:c===0x451?0xB8:c===0x2116?0xB9:63}return o}
 $('exp').onclick=()=>{const sep=$('sep').value,q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -161,5 +173,5 @@ const txt=out.join('\r\n'),data=$('enc').value==='1251'?enc1251(txt):'\uFEFF'+tx
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
 a.download='revizia_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-load();build();$('enc').value=S.enc||'utf';$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+nItems()+', посчитано: '+Object.keys(S.counts).length;
+applyHW();load();build();$('enc').value=S.enc||'utf';$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+nItems()+', посчитано: '+Object.keys(S.counts).length;
 </script></body></html>
