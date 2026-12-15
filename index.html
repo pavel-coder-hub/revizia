@@ -2,6 +2,10 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ревизия склада</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d6fe8">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1b1d21;--mut:#6b7280;--ac:#1d6fe8;--ok:#16a34a;--bad:#dc2626;--bd:#d9dce1}
 @media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--tx:#eceef2;--mut:#9aa1ad;--ac:#5b9bff;--ok:#4ade80;--bad:#f87171;--bd:#343842}}
@@ -138,5 +142,6 @@ out.push([...r,c===undefined?'':c,c===undefined?'':Math.round((c-num(r[S.c.st]))
 const txt=out.join('\r\n'),data=$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt;
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
 a.download='revizia_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 load();build();$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+S.rows.length+', посчитано: '+Object.keys(S.counts).length;
 </script></body></html>
