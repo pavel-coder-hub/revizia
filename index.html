@@ -11,7 +11,8 @@
 @media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--tx:#eceef2;--mut:#9aa1ad;--ac:#5b9bff;--ok:#4ade80;--bad:#f87171;--bd:#343842}}
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
 .tabs{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
-.tabs button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mut);font-size:15px;border-bottom:3px solid transparent}
+.tabs button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mut);font-size:13px;white-space:nowrap;border-bottom:3px solid transparent}
+.tabs button small{display:block;font-size:12px;font-weight:700}
 .tabs button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
 section{display:none;padding:12px}section.on{display:block}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
@@ -26,14 +27,14 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
 #modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
 .big{font-size:20px;font-weight:600;margin:4px 0}
-#kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.b.g.seg.sel{background:var(--ac);color:#fff;border:1px solid var(--ac)}
+#kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.b.g.seg.sel{background:var(--ac);color:#fff;border:1px solid var(--ac)}
 #qerr{color:var(--bad);font-size:14px;min-height:18px}
 #msg{min-height:22px;font-size:14px}
 </style></head><body>
-<div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2">Список</button><button data-t="s3">Экспорт</button></div>
+<div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2" id="t2">Готово</button><button data-t="s4" id="t4">Осталось</button><button data-t="s3">Экспорт</button></div>
 
 <section id="s0" class="on">
-<div class="card"><label>CSV-файл из 1С</label><input type="file" id="file" accept=".csv,.txt,.tsv">
+<div class="card"><label>Файл из 1С (Excel или CSV)</label><input type="file" id="file" accept=".csv,.txt,.tsv,.xls,.xlsx">
 <div id="finfo" class="m" style="margin-top:8px"></div></div>
 <div class="card" id="map" style="display:none">
 <label><input type="checkbox" id="hdr" checked style="width:auto;margin-right:6px">В файле есть строка заголовков таблицы</label>
@@ -62,11 +63,16 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 
 <section id="s2"><div class="card"><div id="stat" class="m"></div><input id="flt" placeholder="Фильтр по названию" style="margin-top:8px"></div><div class="card" id="list"></div></section>
 
+<section id="s4"><div class="card"><div id="rstat" class="m"></div>
+<input id="rflt" placeholder="Поиск по названию или штрих-коду" style="margin-top:8px">
+<label style="color:var(--tx)"><input type="checkbox" id="rzero" style="width:auto;margin-right:6px">Скрыть товары с нулевым остатком по учёту</label></div>
+<div class="card" id="rlist"></div></section>
+
 <section id="s3"><div class="card">
-<label>Кодировка файла</label><select id="enc"><option value="utf">UTF-8 (как у вашего файла)</option><option value="1251">Windows-1251</option></select>
-<label>Разделитель</label><select id="sep"><option value=";">;</option><option value="&#9;">Tab</option><option value=",">,</option></select>
+<label>Формат файла</label><select id="fmt"><option value="xlsx">Excel (.xlsx)</option><option value="xls">Excel 97-2003 (.xls)</option><option value="csv">CSV</option></select>
+<div id="csvopt"><label>Кодировка файла</label><select id="enc"><option value="utf">UTF-8 (как у вашего файла)</option><option value="1251">Windows-1251</option></select>
+<label>Разделитель</label><select id="sep"><option value=";">;</option><option value="&#9;">Tab</option><option value=",">,</option></select></div>
 <label>Формула разницы</label><select id="dfm"><option value="a">Учёт − факт − бой/брак (недостача со знаком «+»)</option><option value="b">Факт + бой/брак − учёт (недостача со знаком «−»)</option></select>
-<label><input type="checkbox" id="onlyc" style="width:auto;margin-right:6px">Убрать из файла непосчитанные товары</label>
 <button class="b" id="exp">Скачать CSV</button></div></section>
 
 <div id="modal"><div class="sheet">
@@ -76,15 +82,16 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <div class="row"><button class="b" id="mrep">Записать</button><button class="b g" id="madd">+ Добавить</button></div>
 <button class="b g" id="mcan">Отмена</button></div></div>
 
+<script src="xlsx.full.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);
-let detEnc='utf',S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false},raw=null,idx={},cur=-1;
-function save(){try{localStorage.setItem('rev2',JSON.stringify(S))}catch(e){$('finfo').textContent='Не удалось сохранить: память заполнена'}}
+const $=id=>document.getElementById(id);const tx=v=>v==null?'':String(v);
+let detEnc='utf',detFmt='csv',detX={},S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false},raw=null,idx={},cur=-1;
+function save(){try{localStorage.setItem('rev2',JSON.stringify(S))}catch(e){$('finfo').textContent='Не удалось сохранить: память заполнена'}updTabs()}
 function load(){try{const j=localStorage.getItem('rev2');if(j){S=JSON.parse(j);S.bad=S.bad||{};if(S.c&&S.c.bd===undefined)S.c.bd=(S.headers||[]).findIndex(h=>/бой|брак/i.test(h))}}catch(e){}}
 function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
 function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
 // tabs
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();setTimeout(focusMan,60);if(b.dataset.t!=='s1')stopCam()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();if(b.dataset.t==='s4')renderRest();setTimeout(focusMan,60);if(b.dataset.t!=='s1')stopCam()});
 // csv
 function parseCSV(t){const d=(()=>{const l=t.split('\n')[0];const c={';':0,'\t':0,',':0};for(const ch of l)if(ch in c)c[ch]++;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]})();
 const r=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
@@ -93,8 +100,17 @@ else if(ch==='"')q=true;else if(ch===d){row.push(f);f=''}
 else if(ch==='\n'){row.push(f.replace(/\r$/,''));r.push(row);row=[];f=''}else f+=ch}
 if(f||row.length){row.push(f);r.push(row)}while(r.length&&r[r.length-1].every(v=>!String(v).trim()))r.pop();return r}
 function decode(buf){try{const t=new TextDecoder('utf-8',{fatal:true}).decode(buf);detEnc='utf';return t}catch(e){detEnc='1251';return new TextDecoder('windows-1251').decode(buf)}}
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{raw=parseCSV(decode(fr.result).replace(/^\uFEFF/,''));
-$('finfo').textContent='Строк в файле: '+raw.length;fillMap(true)};fr.readAsArrayBuffer(f)};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{
+const u=new Uint8Array(fr.result),isX=(u[0]===0x50&&u[1]===0x4B)||(u[0]===0xD0&&u[1]===0xCF&&u[2]===0x11&&u[3]===0xE0);
+if(isX){if(typeof XLSX==='undefined'){$('finfo').textContent='Не найден файл xlsx.full.min.js (он должен лежать рядом с приложением)';return}
+try{const wb=XLSX.read(u,{type:'array',cellStyles:true}),sn=wb.SheetNames[0],ws=wb.Sheets[sn],rg=XLSX.utils.decode_range(ws['!ref']||'A1');
+raw=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:true,range:{s:{r:0,c:0},e:rg.e}});
+while(raw.length&&raw[raw.length-1].every(v=>String(v).trim()===''))raw.pop();
+detFmt=u[0]===0x50?'xlsx':'xls';detX={name:sn,merges:ws['!merges']||null,cols:ws['!cols']||null};
+$('finfo').textContent='Excel, лист «'+sn+'», строк: '+raw.length+(wb.SheetNames.length>1?' (в файле листов: '+wb.SheetNames.length+', взят первый)':'')}
+catch(err){raw=null;$('finfo').textContent='Не удалось прочитать Excel-файл: '+err.message;return}}
+else{raw=parseCSV(decode(fr.result).replace(/^\uFEFF/,''));detFmt='csv';detX={};$('finfo').textContent='CSV, строк в файле: '+raw.length}
+fillMap(true)};fr.readAsArrayBuffer(f)};
 function fillMap(first){if(!raw||!raw.length)return;$('map').style.display='block';const h=$('hdr').checked;
 if(first===true){const k=raw.slice(0,80).findIndex(r=>r.some(v=>/штрих/i.test(v)));$('hrow').value=k<0?1:k+1}
 const hi=h?Math.max(0,Math.min(raw.length-1,(+$('hrow').value||1)-1)):0,row=raw[hi],n=row.length;
@@ -110,15 +126,15 @@ $('hdr').onchange=()=>fillMap();$('hrow').onchange=()=>fillMap();
 $('apply').onclick=()=>{const h=$('hdr').checked,hi=h?Math.max(0,(+$('hrow').value||1)-1):-1;
 S.hdr=h;S.pre=h?raw.slice(0,hi):[];S.headers=h?raw[hi]:raw[0].map((_,i)=>'Колонка '+(i+1));S.rows=raw.slice(hi+1);
 S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,dc:+$('cDf').value,bd:+$('cBd').value};
-S.enc=detEnc;$('enc').value=detEnc;S.counts={};S.bad={};save();build();$('finfo').textContent='Загружено товаров: '+nItems();document.querySelector('[data-t=s1]').click()};
-const nItems=()=>S.rows.filter(r=>(r[S.c.bc]||'').trim()).length;
+S.enc=detEnc;$('enc').value=detEnc;S.fmt=detFmt;$('fmt').value=detFmt;showFmt();S.xm=detX.merges||null;S.xc=detX.cols||null;S.sn=detX.name||'';S.counts={};S.bad={};save();build();$('finfo').textContent='Загружено товаров: '+nItems();document.querySelector('[data-t=s1]').click()};
+const nItems=()=>S.rows.filter(r=>tx(r[S.c.bc]).trim()).length;
 $('blind').onchange=()=>{S.blind=$('blind').checked;save()};
 $('reset').onclick=()=>{if(confirm('Удалить загруженный файл и все результаты подсчёта?')){S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false};save();build();$('finfo').textContent='Очищено'}};
-function build(){idx={};S.rows.forEach((r,i)=>{(r[S.c.bc]||'').split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
+function build(){idx={};S.rows.forEach((r,i)=>{tx(r[S.c.bc]).split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
 const num=v=>{const n=parseFloat(String(v||'').replace(/[\s\u00a0]/g,'').replace(',','.'));return isNaN(n)?0:n};
 // find
 function lookup(q){q=q.trim();if(!q)return;if(idx[q]!==undefined){beep(true);openItem(idx[q]);return true}
-const lq=q.toLowerCase(),res=[];for(let i=0;i<S.rows.length&&res.length<20;i++)if((S.rows[i][S.c.nm]||'').toLowerCase().includes(lq))res.push(i);
+const lq=q.toLowerCase(),res=[];for(let i=0;i<S.rows.length&&res.length<20;i++)if(tx(S.rows[i][S.c.nm]).toLowerCase().includes(lq))res.push(i);
 const fd=$('found');fd.innerHTML='';
 if(!res.length){beep(false);toast('Не найдено: '+q);return false}
 if(res.length===1&&/^\d{6,}$/.test(q)===false){openItem(res[0]);return true}
@@ -130,14 +146,16 @@ $('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').v
 function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
 $('mst').textContent=S.blind?'':'По учёту: '+r[S.c.st];const c=S.counts[i],d=S.bad[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:''].filter(Boolean).join(' · ');setMode(false);
 $('qty').value='';$('qerr').textContent='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
-function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML='';setTimeout(focusMan,60)}
-function commit(add){const v=$('qty').value;if(v==='')return;if(v.replace(/\D/g,'').length>=8){$('qerr').textContent='Похоже на штрих-код, а не на количество. Поле очищено.';$('qty').value='';return}const n=num(v),T=BAD?S.bad:S.counts;T[cur]=add?num(T[cur])+n:n;save();toast((BAD?'Бой / брак: ':'Записано: ')+S.rows[cur][S.c.nm]+' = '+T[cur],true);closeM()}
+function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML='';{const t=document.querySelector('.tabs .on').dataset.t;if(t==='s4')renderRest();if(t==='s2')renderList()}setTimeout(focusMan,60)}
+function commit(add){const v=$('qty').value;if(v==='')return;if(/\d{8,}/.test(v)){qmsg('Похоже на штрих-код, а не на количество. Поле очищено.',1);$('qty').value='';return}
+const n=calc(v);if(n===null||n<0){qmsg('Не удалось посчитать выражение',1);return}
+const T=BAD?S.bad:S.counts;T[cur]=add?num(T[cur])+n:n;save();toast((BAD?'Бой / брак: ':'Записано: ')+S.rows[cur][S.c.nm]+' = '+T[cur],true);closeM()}
 $('mrep').onclick=()=>commit(false);$('madd').onclick=()=>commit(true);$('mcan').onclick=closeM;
 $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 // list
 function renderList(){const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad)])].map(Number).sort((a,b)=>b-a);
 $('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems();
-$('list').innerHTML=keys.filter(i=>!f||(S.rows[i][S.c.nm]||'').toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:diffOf(i);
+$('list').innerHTML=keys.filter(i=>!f||tx(S.rows[i][S.c.nm]).toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:diffOf(i);
 return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b>${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--bad)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${d?'var(--bad)':'var(--ok)'}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
 $('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
 $('flt').oninput=renderList;
@@ -153,18 +171,45 @@ clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return
 catch(e){toast('Нет доступа к камере: '+e.message)}};
 function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
+// file format
+function showFmt(){$('csvopt').style.display=$('fmt').value==='csv'?'':'none'}
+$('fmt').onchange=()=>{S.fmt=$('fmt').value;save();showFmt()};
 // difference formula
 function diffOf(i){const c=S.counts[i];if(c===undefined)return;const t=c+num(S.bad[i]),st=num(S.rows[i][S.c.st]);return $('dfm').value==='b'?t-st:st-t}
 try{$('dfm').value=localStorage.getItem('rev_dm')||'a'}catch(e){}
 $('dfm').onchange=()=>{try{localStorage.setItem('rev_dm',$('dfm').value)}catch(e){}renderList()};
 // mode: fact / defect
 let BAD=false;
-function setMode(b){BAD=b;$('mFact').classList.toggle('sel',!b);$('mBad').classList.toggle('sel',b);$('qty').placeholder=b?'Количество боя / брака':'Фактическое количество'}
+function setMode(b){BAD=b;$('mFact').classList.toggle('sel',!b);$('mBad').classList.toggle('sel',b);$('qty').placeholder=b?'Бой / брак (можно: 2×15+5)':'Количество (можно: 2×15+5)'}
 $('mFact').onclick=()=>{setMode(false);$('qty').focus()};$('mBad').onclick=()=>{setMode(true);$('qty').focus()};
 // keypad + bluetooth scanner mode
-['1','2','3','4','5','6','7','8','9','.','0','⌫'].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
-b.onclick=()=>{const q=$('qty');if(k==='⌫')q.value=q.value.slice(0,-1);else if(k!=='.'||(q.value&&!q.value.includes('.')))q.value+=k;$('qerr').textContent=''};$('kp').appendChild(b)});
-$('qty').oninput=e=>{e.target.value=e.target.value.replace(',','.').replace(/[^0-9.]/g,'')};
+function calc(t){t=String(t).replace(/×/g,'*').replace(/÷/g,'/').replace(/\s/g,'');if(!/^[0-9.+\-*/()]+$/.test(t))return null;let p=0;
+const ex=()=>{let v=tm();while(t[p]==='+'||t[p]==='-'){const o=t[p++],r=tm();v=o==='+'?v+r:v-r}return v},
+tm=()=>{let v=fc();while(t[p]==='*'||t[p]==='/'){const o=t[p++],r=fc();v=o==='*'?v*r:v/r}return v},
+fc=()=>{if(t[p]==='-'){p++;return -fc()}if(t[p]==='('){p++;const v=ex();if(t[p]!==')')throw 0;p++;return v}const m=/^\d+\.?\d*|^\.\d+/.exec(t.slice(p));if(!m)throw 0;p+=m[0].length;return parseFloat(m[0])};
+try{const v=ex();if(p!==t.length||!isFinite(v))return null;return Math.round(v*1000)/1000}catch(e){return null}}
+function qmsg(t,bad){const e=$('qerr');e.textContent=t;e.style.color=bad?'var(--bad)':'var(--ac)'}
+function qupd(){const v=$('qty').value,r=/[+\-×÷]/.test(v.replace(/^-/,''))?calc(v):null;qmsg(r===null?'':'= '+r,0)}
+['7','8','9','⌫','4','5','6','×','1','2','3','+','.','0','−','='].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
+if('⌫×+−='.includes(k))b.style.background='var(--bg)';
+b.onclick=()=>{const q=$('qty');let v=q.value,bad=0;
+if(k==='⌫')v=v.slice(0,-1);
+else if(k==='='){const r=calc(v);if(r===null){if(v)bad=1}else v=String(r)}
+else if(k==='.'){if(/\d$/.test(v))v+='.'}
+else v+=(k==='−'?'-':k);
+q.value=v;qupd();if(bad)qmsg('Не удалось посчитать',1)};$('kp').appendChild(b)});
+$('qty').oninput=e=>{e.target.value=e.target.value.replace(/[*xх]/gi,'×').replace(/\//g,'÷').replace(/,/g,'.').replace(/[^0-9.+\-×÷()]/g,'');qupd()};
+// not counted list
+let restLim=300;
+function updTabs(){const d=Object.keys(S.counts).length,t=nItems();$('t2').innerHTML='Готово<small>'+d+'</small>';$('t4').innerHTML='Осталось<small>'+Math.max(0,t-d)+'</small>'}
+function renderRest(){const f=$('rflt').value.toLowerCase().trim(),z=$('rzero').checked,all=[];let tot=0;
+S.rows.forEach((r,i)=>{const bc=tx(r[S.c.bc]).trim();if(!bc||S.counts[i]!==undefined)return;tot++;
+if(z&&!num(r[S.c.st]))return;if(f&&!(tx(r[S.c.nm]).toLowerCase().includes(f)||bc.includes(f)))return;all.push(i)});
+$('rstat').textContent='Не посчитано: '+tot+(all.length!==tot?' · по фильтру: '+all.length:'');
+$('rlist').innerHTML=(all.length?all.slice(0,restLim).map(i=>`<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div style="align-self:center;color:var(--mut);font-size:22px">›</div></div>`).join(''):(tot?'<div class="m">По фильтру ничего нет</div>':'<div class="m">✅ Всё посчитано</div>'))+(all.length>restLim?'<button class="b g" id="rmore">Показать ещё '+Math.min(300,all.length-restLim)+'</button>':'');
+$('rlist').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i));
+if($('rmore'))$('rmore').onclick=()=>{restLim+=300;renderRest()}}
+$('rflt').oninput=()=>{restLim=300;renderRest()};$('rzero').onchange=()=>{restLim=300;renderRest()};
 let HW=false;try{HW=localStorage.getItem('rev_hw')==='1'}catch(e){}
 function applyHW(){$('hw').checked=HW;$('man').setAttribute('inputmode',HW?'none':'search')}
 function focusMan(){if(HW&&!$('modal').classList.contains('on')&&document.querySelector('.tabs .on').dataset.t==='s1')$('man').focus()}
@@ -173,17 +218,22 @@ $('man').onblur=()=>setTimeout(focusMan,300);
 $('s1').addEventListener('click',e=>{if(!/INPUT|BUTTON|SELECT/.test(e.target.tagName))focusMan()});
 // export
 function enc1251(s){const o=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);o[i]=c<128?c:(c>=0x410&&c<=0x44F)?c-0x350:c===0x401?0xA8:c===0x451?0xB8:c===0x2116?0xB9:63}return o}
-$('exp').onclick=()=>{const sep=$('sep').value,q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const out=[],ln=a=>a.map(q).join(sep),fm=x=>String(Math.round(x*1000)/1000).replace('.',',');
+$('exp').onclick=()=>{const fmt=$('fmt').value,X=fmt!=='csv',aoa=[],sep=$('sep').value;
+const fm=x=>X?Math.round(x*1000)/1000:String(Math.round(x*1000)/1000).replace('.',',');
 let H=S.headers.slice(),fc=S.c.fc,dc=S.c.dc;if(fc<0){fc=H.length;H.push('Факт')}if(dc<0){dc=H.length;H.push('Разница')}let bd=S.c.bd===undefined?-1:S.c.bd;if(bd<0&&Object.keys(S.bad).length){bd=H.length;H.push('Бой / брак')}
-if(S.hdr){S.pre.forEach(r=>out.push(ln(r)));out.push(ln(H))}
-S.rows.forEach((r,i)=>{if(!(r[S.c.bc]||'').trim()){out.push(ln(r));return}
-const c=S.counts[i],d=S.bad[i];if(c===undefined&&d===undefined&&$('onlyc').checked)return;
-r=r.slice();while(r.length<H.length)r.push('');
-if(c!==undefined){r[fc]=fm(c);r[dc]=fm(diffOf(i))}if(d!==undefined&&bd>=0)r[bd]=fm(d);out.push(ln(r))});
-const txt=out.join('\r\n'),data=$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt;
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));
-a.download='revizia_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove()};
+if(S.hdr){S.pre.forEach(r=>aoa.push(r));aoa.push(H)}
+S.rows.forEach((r,i)=>{if(!tx(r[S.c.bc]).trim()){aoa.push(r);return}
+const c=S.counts[i],d=S.bad[i];r=r.slice();while(r.length<H.length)r.push('');
+if(c!==undefined){r[fc]=fm(c);r[dc]=fm(diffOf(i))}if(d!==undefined&&bd>=0)r[bd]=fm(d);aoa.push(r)});
+let blob;
+if(X){if(typeof XLSX==='undefined'){alert('Не найден файл xlsx.full.min.js (он должен лежать рядом с приложением)');return}
+const ws=XLSX.utils.aoa_to_sheet(aoa);if(S.xm)ws['!merges']=S.xm;if(S.xc)ws['!cols']=S.xc;
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,(S.sn||'Лист1').slice(0,31));
+const out=XLSX.write(wb,{bookType:fmt==='xls'?'biff8':'xlsx',type:'array'});
+blob=new Blob([out],{type:fmt==='xls'?'application/vnd.ms-excel':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+else{const q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},txt=aoa.map(r=>r.map(q).join(sep)).join('\r\n');
+blob=new Blob([$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt],{type:'text/csv'})}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='revizia_'+new Date().toISOString().slice(0,10)+'.'+fmt;document.body.appendChild(a);a.click();a.remove()};
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-applyHW();load();build();$('enc').value=S.enc||'utf';$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+nItems()+', посчитано: '+Object.keys(S.counts).length;
+applyHW();load();build();updTabs();$('enc').value=S.enc||'utf';$('fmt').value=S.fmt||'csv';showFmt();$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+nItems()+', посчитано: '+Object.keys(S.counts).length;
 </script></body></html>
