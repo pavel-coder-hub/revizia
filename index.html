@@ -3,12 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ревизия склада</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1d6fe8">
+<meta name="theme-color" content="#15803d">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1d21;--mut:#6b7280;--ac:#1d6fe8;--ok:#16a34a;--bad:#dc2626;--bd:#d9dce1}
-@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--tx:#eceef2;--mut:#9aa1ad;--ac:#5b9bff;--ok:#4ade80;--bad:#f87171;--bd:#343842}}
+:root{--bg:#eef5ef;--card:#fff;--tx:#17211a;--mut:#62705f;--ac:#15803d;--btn:#15803d;--ok:#16a34a;--bad:#dc2626;--warn:#ca8a04;--bd:#cfdcd2}
+input[type=checkbox]{accent-color:var(--btn)}input:focus,select:focus{outline:2px solid var(--ac)}
+@media(prefers-color-scheme:dark){:root{--bg:#111712;--card:#1a231c;--tx:#e8efe9;--mut:#93a398;--ac:#4ade80;--btn:#15803d;--ok:#4ade80;--bad:#f87171;--warn:#facc15;--bd:#2f3d33}}
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
 .tabs{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
 .tabs button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mut);font-size:13px;white-space:nowrap;border-bottom:3px solid transparent}
@@ -17,7 +18,7 @@
 section{display:none;padding:12px}section.on{display:block}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
 button.b,input,select{font-size:17px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);width:100%}
-button.b{background:var(--ac);color:#fff;border:0;font-weight:600;margin-top:8px}
+button.b{background:var(--btn);color:#fff;border:0;font-weight:600;margin-top:8px}
 button.b.g{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
 label{display:block;color:var(--mut);font-size:13px;margin:8px 0 3px}
 video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:cover}
@@ -27,7 +28,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
 #modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
 .big{font-size:20px;font-weight:600;margin:4px 0}
-#kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.b.g.seg.sel{background:var(--ac);color:#fff;border:1px solid var(--ac)}
+#kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 #qerr{color:var(--bad);font-size:14px;min-height:18px}
 #msg{min-height:22px;font-size:14px}
 </style></head><body>
@@ -61,7 +62,8 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <div id="found"></div>
 </section>
 
-<section id="s2"><div class="card"><div id="stat" class="m"></div><input id="flt" placeholder="Фильтр по названию" style="margin-top:8px"></div><div class="card" id="list"></div></section>
+<section id="s2"><div class="card"><div id="stat" class="m"></div>
+<div id="legend" class="m" style="margin-top:4px"><span style="color:var(--bad)">● недостача</span> &nbsp;<span style="color:var(--ok)">● совпало</span> &nbsp;<span style="color:var(--warn)">● излишек</span></div><input id="flt" placeholder="Фильтр по названию" style="margin-top:8px"></div><div class="card" id="list"></div></section>
 
 <section id="s4"><div class="card"><div id="rstat" class="m"></div>
 <input id="rflt" placeholder="Поиск по названию или штрих-коду" style="margin-top:8px">
@@ -73,6 +75,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <div id="csvopt"><label>Кодировка файла</label><select id="enc"><option value="utf">UTF-8 (как у вашего файла)</option><option value="1251">Windows-1251</option></select>
 <label>Разделитель</label><select id="sep"><option value=";">;</option><option value="&#9;">Tab</option><option value=",">,</option></select></div>
 <label>Формула разницы</label><select id="dfm"><option value="a">Учёт − факт − бой/брак (недостача со знаком «+»)</option><option value="b">Факт + бой/брак − учёт (недостача со знаком «−»)</option></select>
+<div class="m" id="fname" style="margin:10px 0 0"></div>
 <button class="b" id="exp">Скачать CSV</button></div></section>
 
 <div id="modal"><div class="sheet">
@@ -91,7 +94,7 @@ function load(){try{const j=localStorage.getItem('rev2');if(j){S=JSON.parse(j);S
 function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
 function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
 // tabs
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();if(b.dataset.t==='s4')renderRest();setTimeout(focusMan,60);if(b.dataset.t!=='s1')stopCam()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();if(b.dataset.t==='s4')renderRest();if(b.dataset.t==='s3')updName();setTimeout(focusMan,60);if(b.dataset.t!=='s1')stopCam()});
 // csv
 function parseCSV(t){const d=(()=>{const l=t.split('\n')[0];const c={';':0,'\t':0,',':0};for(const ch of l)if(ch in c)c[ch]++;return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]})();
 const r=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
@@ -126,7 +129,7 @@ $('hdr').onchange=()=>fillMap();$('hrow').onchange=()=>fillMap();
 $('apply').onclick=()=>{const h=$('hdr').checked,hi=h?Math.max(0,(+$('hrow').value||1)-1):-1;
 S.hdr=h;S.pre=h?raw.slice(0,hi):[];S.headers=h?raw[hi]:raw[0].map((_,i)=>'Колонка '+(i+1));S.rows=raw.slice(hi+1);
 S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,dc:+$('cDf').value,bd:+$('cBd').value};
-S.enc=detEnc;$('enc').value=detEnc;S.fmt=detFmt;$('fmt').value=detFmt;showFmt();S.xm=detX.merges||null;S.xc=detX.cols||null;S.sn=detX.name||'';S.counts={};S.bad={};save();build();$('finfo').textContent='Загружено товаров: '+nItems();document.querySelector('[data-t=s1]').click()};
+S.enc=detEnc;$('enc').value=detEnc;S.fmt=detFmt;$('fmt').value=detFmt;showFmt();S.xm=detX.merges||null;S.xc=detX.cols||null;S.sn=detX.name||'';S.counts={};S.bad={};save();build();$('finfo').textContent='Загружено товаров: '+nItems()+(docName()?' · документ '+docName():'');document.querySelector('[data-t=s1]').click()};
 const nItems=()=>S.rows.filter(r=>tx(r[S.c.bc]).trim()).length;
 $('blind').onchange=()=>{S.blind=$('blind').checked;save()};
 $('reset').onclick=()=>{if(confirm('Удалить загруженный файл и все результаты подсчёта?')){S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false};save();build();$('finfo').textContent='Очищено'}};
@@ -153,10 +156,10 @@ const T=BAD?S.bad:S.counts;T[cur]=add?num(T[cur])+n:n;save();toast((BAD?'Бой 
 $('mrep').onclick=()=>commit(false);$('madd').onclick=()=>commit(true);$('mcan').onclick=closeM;
 $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 // list
-function renderList(){const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad)])].map(Number).sort((a,b)=>b-a);
+function renderList(){$('legend').style.display=S.blind?'none':'';const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad)])].map(Number).sort((a,b)=>b-a);
 $('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems();
-$('list').innerHTML=keys.filter(i=>!f||tx(S.rows[i][S.c.nm]).toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:diffOf(i);
-return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b>${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--bad)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${d?'var(--bad)':'var(--ok)'}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
+$('list').innerHTML=keys.filter(i=>!f||tx(S.rows[i][S.c.nm]).toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:diffOf(i),sc=S.blind?'inherit':({'-1':'var(--bad)','0':'var(--ok)','1':'var(--warn)'}[stOf(i)]||'inherit');
+return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b style="color:${sc}">${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--mut)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${sc}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
 $('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
 $('flt').oninput=renderList;
 // camera
@@ -171,9 +174,16 @@ clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return
 catch(e){toast('Нет доступа к камере: '+e.message)}};
 function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
+// document number for the file name
+function docNo(rows){const cell=r=>(r||[]).map(tx).map(v=>v.trim()).find(Boolean)||'',re=/№\s*([^\s;]+)/;
+const t=cell(rows[3]);let m=re.exec(t);for(let i=0;i<Math.min(rows.length,10)&&!m;i++)m=re.exec(cell(rows[i]));return m?m[1]:t}
+function docName(){return docNo(S.pre||[]).replace(/[\\\/:*?"<>|\x00-\x1f]/g,'').replace(/\s+/g,'_').slice(0,80)}
+function updName(){const d=docName();$('fname').textContent='Файл будет назван: '+(d?d+'_факт':'revizia_'+new Date().toISOString().slice(0,10))+'.'+$('fmt').value}
 // file format
 function showFmt(){$('csvopt').style.display=$('fmt').value==='csv'?'':'none'}
-$('fmt').onchange=()=>{S.fmt=$('fmt').value;save();showFmt()};
+$('fmt').onchange=()=>{S.fmt=$('fmt').value;save();showFmt();updName()};
+// shortage / match / surplus (by real quantities, whatever the sign formula is)
+function stOf(i){const c=S.counts[i];if(c===undefined)return;const d=Math.round((c+num(S.bad[i])-num(S.rows[i][S.c.st]))*1000)/1000;return d===0?0:d<0?-1:1}
 // difference formula
 function diffOf(i){const c=S.counts[i];if(c===undefined)return;const t=c+num(S.bad[i]),st=num(S.rows[i][S.c.st]);return $('dfm').value==='b'?t-st:st-t}
 try{$('dfm').value=localStorage.getItem('rev_dm')||'a'}catch(e){}
@@ -233,7 +243,7 @@ const out=XLSX.write(wb,{bookType:fmt==='xls'?'biff8':'xlsx',type:'array'});
 blob=new Blob([out],{type:fmt==='xls'?'application/vnd.ms-excel':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 else{const q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},txt=aoa.map(r=>r.map(q).join(sep)).join('\r\n');
 blob=new Blob([$('enc').value==='1251'?enc1251(txt):'\uFEFF'+txt],{type:'text/csv'})}
-const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='revizia_'+new Date().toISOString().slice(0,10)+'.'+fmt;document.body.appendChild(a);a.click();a.remove()};
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);const dn=docName();a.download=(dn?dn+'_факт':'revizia_'+new Date().toISOString().slice(0,10))+'.'+fmt;document.body.appendChild(a);a.click();a.remove()};
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 applyHW();load();build();updTabs();$('enc').value=S.enc||'utf';$('fmt').value=S.fmt||'csv';showFmt();$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+nItems()+', посчитано: '+Object.keys(S.counts).length;
 </script></body></html>
