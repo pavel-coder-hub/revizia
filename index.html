@@ -28,8 +28,10 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
 #modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
 .big{font-size:20px;font-weight:600;margin:4px 0}
-#kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#kp button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
-#qerr{color:var(--bad);font-size:14px;min-height:18px}
+
+.kpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.kpg button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}.vk{display:grid;gap:5px;margin-top:8px}.vk .r{display:flex;gap:4px}.vk button{flex:1;min-width:0;padding:12px 0;font-size:17px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
+#qerr,.qe{color:var(--bad);font-size:14px;min-height:18px}
 #msg{min-height:22px;font-size:14px}
 </style></head><body>
 <div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2" id="t2">Готово</button><button data-t="s4" id="t4">Осталось</button><button data-t="s3">Экспорт</button></div>
@@ -60,6 +62,18 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <label>Штрих-код или часть названия (сканер / вручную)</label>
 <input id="man" inputmode="search" autocomplete="off" placeholder="Введите и нажмите Enter">
 <div id="found"></div>
+<div class="card" id="ncard" style="margin-top:14px">
+<button class="b g" id="ntog" type="button" style="margin:0">➕ Товар не из списка</button>
+<div id="nbody" style="display:none">
+<label>Наименование</label>
+<div class="row"><input id="nname" placeholder="Название товара" autocomplete="off" style="flex:1 1 auto"><button class="b g" id="nkb" type="button" style="flex:0 0 56px;margin:0">⌨</button></div>
+<div id="vkb" style="display:none"></div>
+<label>Штрих-код</label>
+<div class="row"><input id="nbc" inputmode="numeric" placeholder="Введите или отсканируйте" autocomplete="off" style="flex:1 1 auto"><button class="b g" id="nscan" type="button" style="flex:0 0 56px;margin:0">📷</button></div>
+<label>Количество (можно: 2×15+5)</label>
+<input id="nq" inputmode="none" autocomplete="off" placeholder="Количество" style="font-size:24px"><div id="nqerr" class="qe"></div><div id="nkp" class="kpg"></div>
+<div id="nmsg" style="min-height:20px;font-size:14px;margin-top:6px"></div>
+<button class="b" id="nadd" type="button">Записать в список</button></div></div>
 </section>
 
 <section id="s2"><div class="card"><div id="stat" class="m"></div>
@@ -81,9 +95,10 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 <div id="modal"><div class="sheet">
 <div class="m" id="mbc"></div><div class="big" id="mnm"></div><div class="m" id="mst"></div><div class="m" id="mcur"></div>
 <div class="row"><button type="button" class="b g seg sel" id="mFact">Факт</button><button type="button" class="b g seg" id="mBad">Бой / брак</button></div>
-<input id="qty" type="text" inputmode="none" autocomplete="off" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px"><div id="qerr"></div><div id="kp"></div>
+<input id="qty" type="text" inputmode="none" autocomplete="off" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px"><div id="qerr"></div><div id="kp" class="kpg"></div>
 <div class="row"><button class="b" id="mrep">Записать</button><button class="b g" id="madd">+ Добавить</button></div>
-<button class="b g" id="mcan">Отмена</button></div></div>
+<button class="b g" id="mcan">Отмена</button>
+<button class="b g" id="mdel" style="display:none;color:var(--bad)">Удалить эту позицию</button></div></div>
 
 <script src="xlsx.full.min.js"></script>
 <script>
@@ -129,7 +144,7 @@ $('hdr').onchange=()=>fillMap();$('hrow').onchange=()=>fillMap();
 $('apply').onclick=()=>{const h=$('hdr').checked,hi=h?Math.max(0,(+$('hrow').value||1)-1):-1;
 S.hdr=h;S.pre=h?raw.slice(0,hi):[];S.headers=h?raw[hi]:raw[0].map((_,i)=>'Колонка '+(i+1));S.rows=raw.slice(hi+1);
 S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,dc:+$('cDf').value,bd:+$('cBd').value};
-S.enc=detEnc;$('enc').value=detEnc;S.fmt=detFmt;$('fmt').value=detFmt;showFmt();S.xm=detX.merges||null;S.xc=detX.cols||null;S.sn=detX.name||'';S.counts={};S.bad={};save();build();$('finfo').textContent='Загружено товаров: '+nItems()+(docName()?' · документ '+docName():'');document.querySelector('[data-t=s1]').click()};
+S.enc=detEnc;$('enc').value=detEnc;S.fmt=detFmt;$('fmt').value=detFmt;showFmt();S.xm=detX.merges||null;S.xc=detX.cols||null;S.sn=detX.name||'';S.counts={};S.bad={};S.nAdd=0;S.nBase=null;save();build();$('finfo').textContent='Загружено товаров: '+nItems()+(docName()?' · документ '+docName():'');document.querySelector('[data-t=s1]').click()};
 const nItems=()=>S.rows.filter(r=>tx(r[S.c.bc]).trim()).length;
 $('blind').onchange=()=>{S.blind=$('blind').checked;save()};
 $('reset').onclick=()=>{if(confirm('Удалить загруженный файл и все результаты подсчёта?')){S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1},hdr:true,enc:'utf',counts:{},bad:{},blind:false};save();build();$('finfo').textContent='Очищено'}};
@@ -147,7 +162,7 @@ function esc(s){return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;
 $('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').value;$('man').value='';lookup(v)}};
 // modal
 function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
-$('mst').textContent=S.blind?'':'По учёту: '+r[S.c.st];const c=S.counts[i],d=S.bad[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:''].filter(Boolean).join(' · ');setMode(false);
+$('mst').textContent=isAdded(i)?'➕ Добавлено вручную (нет в списке)':S.blind?'':'По учёту: '+r[S.c.st];$('mdel').style.display=isAdded(i)?'block':'none';const c=S.counts[i],d=S.bad[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:''].filter(Boolean).join(' · ');setMode(false);
 $('qty').value='';$('qerr').textContent='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
 function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML='';{const t=document.querySelector('.tabs .on').dataset.t;if(t==='s4')renderRest();if(t==='s2')renderList()}setTimeout(focusMan,60)}
 function commit(add){const v=$('qty').value;if(v==='')return;if(/\d{8,}/.test(v)){qmsg('Похоже на штрих-код, а не на количество. Поле очищено.',1);$('qty').value='';return}
@@ -159,20 +174,21 @@ $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 function renderList(){$('legend').style.display=S.blind?'none':'';const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad)])].map(Number).sort((a,b)=>b-a);
 $('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems();
 $('list').innerHTML=keys.filter(i=>!f||tx(S.rows[i][S.c.nm]).toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],d=c===undefined?0:diffOf(i),sc=S.blind?'inherit':({'-1':'var(--bad)','0':'var(--ok)','1':'var(--warn)'}[stOf(i)]||'inherit');
-return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b style="color:${sc}">${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--mut)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${sc}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
+return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${isAdded(i)?' · ➕ вручную':S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div><b style="color:${sc}">${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--mut)">брак ${b}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${sc}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
 $('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
 $('flt').oninput=renderList;
 // camera
-let stream=null,timer=null,det=null,stopScanLoop=false,last='',lastT=0;
-$('cam').onclick=async()=>{
+let stream=null,timer=null,det=null,stopScanLoop=false,last='',lastT=0,onCode=null;
+$('cam').onclick=()=>{onCode=null;startCam()};
+async function startCam(){
 if(!('BarcodeDetector' in window)){toast('Камера-сканер не поддерживается этим браузером. Используйте поле ввода или Bluetooth-сканер.');return}
 try{det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','codabar']});
 if(stream)return;last='';lastT=0;stopScanLoop=false;
 stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('vid').srcObject=stream;
 $('vid').style.display='block';$('cam').style.display='none';$('stopcam').style.display='block';await $('vid').play();
-clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return;try{const b=await det.detect($('vid'));if(b.length){const c=b[0].rawValue,t=Date.now();if(c===last&&t-lastT<2500)return;last=c;lastT=t;lookup(c)}}catch(e){}},250);toast('Наведите камеру на штрих-код',true)}
-catch(e){toast('Нет доступа к камере: '+e.message)}};
-function stopCam(){clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
+clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return;try{const b=await det.detect($('vid'));if(b.length){const c=b[0].rawValue,t=Date.now();if(c===last&&t-lastT<2500)return;last=c;lastT=t;if(onCode){const fn=onCode;stopCam();fn(c)}else lookup(c)}}catch(e){}},250);toast('Наведите камеру на штрих-код',true)}
+catch(e){toast('Нет доступа к камере: '+e.message)}}
+function stopCam(){onCode=null;clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
 // document number for the file name
 function docNo(rows){const cell=r=>(r||[]).map(tx).map(v=>v.trim()).find(Boolean)||'',re=/№\s*([^\s;]+)/;
@@ -198,17 +214,19 @@ const ex=()=>{let v=tm();while(t[p]==='+'||t[p]==='-'){const o=t[p++],r=tm();v=o
 tm=()=>{let v=fc();while(t[p]==='*'||t[p]==='/'){const o=t[p++],r=fc();v=o==='*'?v*r:v/r}return v},
 fc=()=>{if(t[p]==='-'){p++;return -fc()}if(t[p]==='('){p++;const v=ex();if(t[p]!==')')throw 0;p++;return v}const m=/^\d+\.?\d*|^\.\d+/.exec(t.slice(p));if(!m)throw 0;p+=m[0].length;return parseFloat(m[0])};
 try{const v=ex();if(p!==t.length||!isFinite(v))return null;return Math.round(v*1000)/1000}catch(e){return null}}
-function qmsg(t,bad){const e=$('qerr');e.textContent=t;e.style.color=bad?'var(--bad)':'var(--ac)'}
-function qupd(){const v=$('qty').value,r=/[+\-×÷]/.test(v.replace(/^-/,''))?calc(v):null;qmsg(r===null?'':'= '+r,0)}
-['7','8','9','⌫','4','5','6','×','1','2','3','+','.','0','−','='].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
+function qmsgE(e,t,bad){e.textContent=t;e.style.color=bad?'var(--bad)':'var(--ac)'}
+function qupdE(i,e){const v=i.value,r=/[+\-×÷]/.test(v.replace(/^-/,''))?calc(v):null;qmsgE(e,r===null?'':'= '+r,0)}
+const qmsg=(t,bad)=>qmsgE($('qerr'),t,bad);
+function mkKp(box,q,e){['7','8','9','⌫','4','5','6','×','1','2','3','+','.','0','−','='].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
 if('⌫×+−='.includes(k))b.style.background='var(--bg)';
-b.onclick=()=>{const q=$('qty');let v=q.value,bad=0;
+b.onclick=()=>{let v=q.value,bad=0;
 if(k==='⌫')v=v.slice(0,-1);
 else if(k==='='){const r=calc(v);if(r===null){if(v)bad=1}else v=String(r)}
 else if(k==='.'){if(/\d$/.test(v))v+='.'}
 else v+=(k==='−'?'-':k);
-q.value=v;qupd();if(bad)qmsg('Не удалось посчитать',1)};$('kp').appendChild(b)});
-$('qty').oninput=e=>{e.target.value=e.target.value.replace(/[*xх]/gi,'×').replace(/\//g,'÷').replace(/,/g,'.').replace(/[^0-9.+\-×÷()]/g,'');qupd()};
+q.value=v;qupdE(q,e);if(bad)qmsgE(e,'Не удалось посчитать',1)};box.appendChild(b)});
+q.oninput=ev=>{ev.target.value=ev.target.value.replace(/[*xх]/gi,'×').replace(/\//g,'÷').replace(/,/g,'.').replace(/[^0-9.+\-×÷()]/g,'');qupdE(q,e)}}
+mkKp($('kp'),$('qty'),$('qerr'));mkKp($('nkp'),$('nq'),$('nqerr'));
 // not counted list
 let restLim=300;
 function updTabs(){const d=Object.keys(S.counts).length,t=nItems();$('t2').innerHTML='Готово<small>'+d+'</small>';$('t4').innerHTML='Осталось<small>'+Math.max(0,t-d)+'</small>'}
@@ -216,16 +234,58 @@ function renderRest(){const f=$('rflt').value.toLowerCase().trim(),z=$('rzero').
 S.rows.forEach((r,i)=>{const bc=tx(r[S.c.bc]).trim();if(!bc||S.counts[i]!==undefined)return;tot++;
 if(z&&!num(r[S.c.st]))return;if(f&&!(tx(r[S.c.nm]).toLowerCase().includes(f)||bc.includes(f)))return;all.push(i)});
 $('rstat').textContent='Не посчитано: '+tot+(all.length!==tot?' · по фильтру: '+all.length:'');
-$('rlist').innerHTML=(all.length?all.slice(0,restLim).map(i=>`<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div style="align-self:center;color:var(--mut);font-size:22px">›</div></div>`).join(''):(tot?'<div class="m">По фильтру ничего нет</div>':'<div class="m">✅ Всё посчитано</div>'))+(all.length>restLim?'<button class="b g" id="rmore">Показать ещё '+Math.min(300,all.length-restLim)+'</button>':'');
+$('rlist').innerHTML=(all.length?all.slice(0,restLim).map(i=>`<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${isAdded(i)?' · ➕ вручную':S.blind?'':' · учёт '+esc(S.rows[i][S.c.st])}</small></div><div style="align-self:center;color:var(--mut);font-size:22px">›</div></div>`).join(''):(tot?'<div class="m">По фильтру ничего нет</div>':'<div class="m">✅ Всё посчитано</div>'))+(all.length>restLim?'<button class="b g" id="rmore">Показать ещё '+Math.min(300,all.length-restLim)+'</button>':'');
 $('rlist').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i));
 if($('rmore'))$('rmore').onclick=()=>{restLim+=300;renderRest()}}
 $('rflt').oninput=()=>{restLim=300;renderRest()};$('rzero').onchange=()=>{restLim=300;renderRest()};
 let HW=false;try{HW=localStorage.getItem('rev_hw')==='1'}catch(e){}
 function applyHW(){$('hw').checked=HW;$('man').setAttribute('inputmode',HW?'none':'search')}
-function focusMan(){if(HW&&!$('modal').classList.contains('on')&&document.querySelector('.tabs .on').dataset.t==='s1')$('man').focus()}
+function focusMan(){if(HW&&!$('modal').classList.contains('on')&&document.querySelector('.tabs .on').dataset.t==='s1'&&$('nbody').style.display==='none')$('man').focus()}
 $('hw').onchange=()=>{HW=$('hw').checked;try{localStorage.setItem('rev_hw',HW?'1':'0')}catch(e){}applyHW();focusMan()};
 $('man').onblur=()=>setTimeout(focusMan,300);
 $('s1').addEventListener('click',e=>{if(!/INPUT|BUTTON|SELECT/.test(e.target.tagName))focusMan()});
+// manual item (not in the list)
+const isAdded=i=>!!S.nAdd&&i>=S.nBase&&i<S.nBase+S.nAdd;
+function nmsg(t,ok){const e=$('nmsg');e.textContent=t;e.style.color=ok?'var(--ok)':'var(--bad)'}
+$('ntog').onclick=()=>{const b=$('nbody'),o=b.style.display==='none';b.style.display=o?'block':'none';$('ntog').textContent=o?'➖ Скрыть форму':'➕ Товар не из списка';if(o)setTimeout(()=>$('ncard').scrollIntoView({block:'start'}),50)};
+// letters keyboard (for when a Bluetooth scanner hides the system keyboard)
+const VK={ru:['1234567890','йцукенгшщзхъ','фывапролджэ','ячсмитьбюё'],en:['1234567890','qwertyuiop','asdfghjkl','zxcvbnm-.']};
+let vkLang='ru',vkCaps=true;
+const vkTyp=c=>{$('nname').value+=c};
+function vkBtn(d,t,fn,on,fl){const b=document.createElement('button');b.type='button';b.textContent=t;if(on){b.style.background='var(--btn)';b.style.color='#fff'}if(fl)b.style.flex=fl;b.onclick=fn;d.appendChild(b)}
+function buildVk(){const box=$('vkb');box.className='vk';box.innerHTML='';
+VK[vkLang].forEach((row,ri)=>{const d=document.createElement('div');d.className='r';
+if(ri===3)vkBtn(d,'⇧',()=>{vkCaps=!vkCaps;buildVk()},vkCaps);
+[...row].forEach(ch=>{const c=vkCaps?ch.toUpperCase():ch;vkBtn(d,c,()=>vkTyp(c))});
+if(ri===3)vkBtn(d,'⌫',()=>{$('nname').value=$('nname').value.slice(0,-1)});box.appendChild(d)});
+const d=document.createElement('div');d.className='r';
+vkBtn(d,vkLang==='ru'?'EN':'RU',()=>{vkLang=vkLang==='ru'?'en':'ru';buildVk()});
+['-','.',',','/'].forEach(c=>vkBtn(d,c,()=>vkTyp(c)));vkBtn(d,'пробел',()=>vkTyp(' '),0,3);box.appendChild(d)}
+function showVk(on){$('vkb').style.display=on?'grid':'none';$('nname').setAttribute('inputmode',on?'none':'text');if(on)buildVk()}
+$('nkb').onclick=()=>showVk($('vkb').style.display==='none');
+$('nname').onfocus=()=>{if(HW)showVk(true)};
+// barcode field: type, hardware scanner, or camera
+const chkBc=()=>{const c=$('nbc').value.trim();if(c&&idx[c]!==undefined)nmsg('Такой штрих-код уже есть в списке: '+tx(S.rows[idx[c]][S.c.nm]));else nmsg('')};
+$('nbc').oninput=chkBc;$('nbc').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('nq').focus()}};
+$('nscan').onclick=()=>{if(!('BarcodeDetector' in window)){nmsg('Камера-сканер не поддерживается этим браузером. Введите код вручную или сканером.');return}
+onCode=c=>{$('nbc').value=c;beep(true);chkBc();$('nbc').scrollIntoView({block:'center'});$('nq').focus()};window.scrollTo(0,0);startCam()};
+// save the new item into the table
+$('nadd').onclick=()=>{if(!S.rows.length){nmsg('Сначала загрузите файл на вкладке «Файл»');return}
+const nm=$('nname').value.trim(),bc=$('nbc').value.trim(),v=$('nq').value;
+if(!nm){nmsg('Введите наименование');return}if(!bc){nmsg('Введите штрих-код');return}if(v===''){nmsg('Введите количество');return}
+if(/\d{8,}/.test(v)){nmsg('Похоже на штрих-код, а не на количество');return}
+const n=calc(v);if(n===null||n<0){nmsg('Не удалось посчитать количество');return}
+if(idx[bc]!==undefined){nmsg('Такой штрих-код уже есть в списке — открыта эта позиция');openItem(idx[bc]);return}
+let pos=S.rows.length;for(let i=S.rows.length-1;i>=0;i--)if(tx(S.rows[i][S.c.bc]).trim()){pos=i+1;break}
+const r=Array(S.headers.length).fill('');r[S.c.bc]=bc;r[S.c.nm]=nm;
+const pv=S.rows[pos-1];if(pv&&![S.c.bc,S.c.nm,S.c.st,S.c.fc,S.c.dc,S.c.bd].includes(0)&&/^\d+$/.test(tx(pv[0]).trim())){const k=+tx(pv[0]).trim()+1;r[0]=typeof pv[0]==='number'?k:String(k)}
+const sh=o=>{const q={};Object.keys(o).forEach(k=>{k=+k;q[k>=pos?k+1:k]=o[k]});return q};
+S.counts=sh(S.counts);S.bad=sh(S.bad);S.rows.splice(pos,0,r);S.counts[pos]=n;
+if(!S.nAdd)S.nBase=pos;S.nAdd=(S.nAdd||0)+1;build();save();beep(true);
+$('nname').value='';$('nbc').value='';$('nq').value='';$('nqerr').textContent='';nmsg('Добавлено: '+nm+' = '+n,1)};
+$('mdel').onclick=()=>{if(!isAdded(cur))return;if(!confirm('Удалить позицию «'+tx(S.rows[cur][S.c.nm])+'» из файла?'))return;
+const i=cur,sh=o=>{const q={};Object.keys(o).forEach(k=>{k=+k;if(k===i)return;q[k>i?k-1:k]=o[k]});return q};
+S.rows.splice(i,1);S.counts=sh(S.counts);S.bad=sh(S.bad);S.nAdd--;if(!S.nAdd)S.nBase=null;build();save();closeM()};
 // export
 function enc1251(s){const o=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);o[i]=c<128?c:(c>=0x410&&c<=0x44F)?c-0x350:c===0x401?0xA8:c===0x451?0xB8:c===0x2116?0xB9:63}return o}
 $('exp').onclick=()=>{const fmt=$('fmt').value,X=fmt!=='csv',aoa=[],sep=$('sep').value;
@@ -237,7 +297,7 @@ const c=S.counts[i],d=S.bad[i];r=r.slice();while(r.length<H.length)r.push('');
 if(c!==undefined){r[fc]=fm(c);r[dc]=fm(diffOf(i))}if(d!==undefined&&bd>=0)r[bd]=fm(d);aoa.push(r)});
 let blob;
 if(X){if(typeof XLSX==='undefined'){alert('Не найден файл xlsx.full.min.js (он должен лежать рядом с приложением)');return}
-const ws=XLSX.utils.aoa_to_sheet(aoa);if(S.xm)ws['!merges']=S.xm;if(S.xc)ws['!cols']=S.xc;
+const ws=XLSX.utils.aoa_to_sheet(aoa);if(S.xm){const ab=(S.hdr?S.pre.length+1:0)+(S.nBase||0),na=S.nAdd||0;ws['!merges']=S.xm.map(m=>na&&m.s.r>=ab?{s:{...m.s,r:m.s.r+na},e:{...m.e,r:m.e.r+na}}:(na&&m.e.r>=ab?{s:m.s,e:{...m.e,r:m.e.r+na}}:m))}if(S.xc)ws['!cols']=S.xc;
 const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,(S.sn||'Лист1').slice(0,31));
 const out=XLSX.write(wb,{bookType:fmt==='xls'?'biff8':'xlsx',type:'array'});
 blob=new Blob([out],{type:fmt==='xls'?'application/vnd.ms-excel':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
