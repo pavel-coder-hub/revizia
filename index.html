@@ -26,7 +26,8 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 .it{padding:9px 0;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;gap:8px}
 .it small{color:var(--mut)}.m{color:var(--mut);font-size:14px}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;align-items:flex-end}
-#modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0}
+#modal.on{display:flex}#modal .sheet{background:var(--card);width:100%;padding:16px;border-radius:16px 16px 0 0;max-height:94vh;overflow-y:auto}
+#kp button{padding:9px}
 .big{font-size:20px;font-weight:600;margin:4px 0}
 
 .kpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.kpg button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}.vk{display:grid;gap:5px;margin-top:8px}.vk .r{display:flex;gap:4px}.vk button{flex:1;min-width:0;padding:12px 0;font-size:17px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
@@ -49,6 +50,7 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 <label>Куда записывать факт</label><select id="cFc"></select>
 <label>Куда записывать бой / брак</label><select id="cBd"></select>
 <label>Куда записывать благо</label><select id="cGd"></select>
+<label>Колонка «вложение в упаковку» (необязательно)</label><select id="cUp"></select>
 <button class="b" id="apply">Применить и начать</button></div>
 <div class="card"><label><input type="checkbox" id="blind" style="width:auto;margin-right:6px">Слепая ревизия (не показывать учётный остаток)</label>
 <button class="b g" id="reset" style="color:var(--bad)">Очистить всё и начать заново</button></div>
@@ -96,8 +98,10 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 <div id="ynt" style="font-size:18px;font-weight:600"></div>
 <div class="row" style="margin-top:6px"><button class="b" id="yny" type="button" style="background:var(--bad)">Да</button><button class="b g" id="ynn" type="button">Нет</button></div></div></div>
 <div id="modal"><div class="sheet">
-<div class="m" id="mbc"></div><div class="big" id="mnm"></div><div class="m" id="mst"></div><div class="m" id="mcur"></div>
+<div class="m" id="mbc"></div><div class="big" id="mnm"></div><div class="m" id="mst" style="display:flex;justify-content:space-between;gap:8px"><span id="mst1"></span><span id="mup" style="font-weight:600;color:var(--tx)"></span></div><div class="m" id="mcur"></div>
 <div class="row"><button type="button" class="b g seg sel" id="mFact">Факт</button><button type="button" class="b g seg" id="mBad">Бой / брак</button><button type="button" class="b g seg" id="mBlago">Благо</button></div>
+<div id="pkbox" style="display:none"><label style="color:var(--tx);margin-top:10px"><input type="checkbox" id="pkOn" style="width:auto;margin-right:6px">Упаковки + штуки (в упаковке <b id="pkn"></b> шт.)</label>
+<div class="row" id="pkf" style="margin-top:4px"><div><label style="margin:0">Упаковок</label><input id="pk" inputmode="none" autocomplete="off" placeholder="0" style="font-size:22px"></div><div><label style="margin:0">Штук</label><input id="pc" inputmode="none" autocomplete="off" placeholder="0" style="font-size:22px"></div></div></div>
 <input id="qty" type="text" inputmode="none" autocomplete="off" placeholder="Фактическое количество" style="margin-top:10px;font-size:24px"><div id="qerr"></div><div id="kp" class="kpg"></div>
 <div class="row"><button class="b" id="mrep">Записать</button><button class="b g" id="madd">+ Добавить</button></div>
 <button class="b g" id="mcan">Отмена</button>
@@ -105,9 +109,9 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 
 <script>
 const $=id=>document.getElementById(id);const tx=v=>v==null?'':String(v);
-let detEnc='utf',detBom=false,S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1,gd:-1},hdr:true,enc:'utf',bom:false,counts:{},bad:{},blago:{},blind:false},raw=null,idx={},cur=-1;
+let detEnc='utf',detBom=false,S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1,gd:-1,up:-1},hdr:true,enc:'utf',bom:false,counts:{},bad:{},blago:{},blind:false},raw=null,idx={},cur=-1;
 function save(){try{localStorage.setItem('rev2',JSON.stringify(S))}catch(e){$('finfo').textContent='Не удалось сохранить: память заполнена'}updTabs()}
-function load(){try{const j=localStorage.getItem('rev2');if(j){S=JSON.parse(j);S.bad=S.bad||{};S.blago=S.blago||{};if(S.c&&S.c.gd===undefined)S.c.gd=(S.headers||[]).findIndex(h=>/fact_blago|благо/i.test(h));if(S.c&&S.c.bd===undefined)S.c.bd=(S.headers||[]).findIndex(h=>/бой|брак/i.test(h))}}catch(e){}}
+function load(){try{const j=localStorage.getItem('rev2');if(j){S=JSON.parse(j);S.bad=S.bad||{};S.blago=S.blago||{};if(S.c&&S.c.up===undefined)S.c.up=(S.headers||[]).findIndex(h=>/units_per_package|вложен/i.test(h));if(S.c&&S.c.gd===undefined)S.c.gd=(S.headers||[]).findIndex(h=>/fact_blago|благо/i.test(h));if(S.c&&S.c.bd===undefined)S.c.bd=(S.headers||[]).findIndex(h=>/бой|брак/i.test(h))}}catch(e){}}
 function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
 function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
 // tabs
@@ -133,15 +137,15 @@ set('cBc',opts,h?find(/штрих|barcode/i,Math.min(2,n-1)):0);
 set('cNm',opts,h?find(/наимен|товар|номенкл|sku_name/i,Math.min(1,n-1)):Math.min(1,n-1));
 set('cSt',opts,h?find(/остаток\s*ед|stock_doc/i,find(/остаток|stock/i,Math.min(2,n-1))):Math.min(2,n-1));
 const nw='<option value="-1">— добавить новую колонку в конец —</option>';
-set('cFc',nw+opts,h?find(/факт|fact_stock/i,-1):-1);set('cBd',nw+opts,h?find(/бой|брак|fact_bad/i,-1):-1);set('cGd',nw+opts,h?find(/fact_blago|благо/i,-1):-1)}
+set('cFc',nw+opts,h?find(/факт|fact_stock/i,-1):-1);set('cBd',nw+opts,h?find(/бой|брак|fact_bad/i,-1):-1);set('cGd',nw+opts,h?find(/fact_blago|благо/i,-1):-1);set('cUp','<option value="-1">— нет —</option>'+opts,h?find(/units_per_package|вложен/i,-1):-1)}
 $('hdr').onchange=()=>fillMap();$('hrow').onchange=()=>fillMap();
 $('apply').onclick=()=>{const h=$('hdr').checked,hi=h?Math.max(0,(+$('hrow').value||1)-1):-1;
 S.hdr=h;S.pre=h?raw.slice(0,hi):[];S.headers=h?raw[hi]:raw[0].map((_,i)=>'Колонка '+(i+1));S.rows=raw.slice(hi+1);
-S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,bd:+$('cBd').value,gd:+$('cGd').value};
+S.c={bc:+$('cBc').value,nm:+$('cNm').value,st:+$('cSt').value,fc:+$('cFc').value,bd:+$('cBd').value,gd:+$('cGd').value,up:+$('cUp').value};
 S.enc=detEnc;$('enc').value=detEnc;S.bom=detBom;S.counts={};S.bad={};S.blago={};S.nAdd=0;S.nBase=null;save();build();$('finfo').textContent='Загружено товаров: '+nItems()+(docName()?' · документ '+docName():'');document.querySelector('[data-t=s1]').click()};
 const nItems=()=>S.rows.filter(r=>tx(r[S.c.bc]).trim()).length;
 $('blind').onchange=()=>{S.blind=$('blind').checked;save()};
-$('reset').onclick=()=>askYN('Вы действительно хотите удалить все данные и начать сначала?',()=>{S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1,gd:-1},hdr:true,enc:'utf',bom:false,counts:{},bad:{},blago:{},blind:false};raw=null;save();build();$('map').style.display='none';$('file').value='';$('finfo').textContent='Все данные удалены'});
+$('reset').onclick=()=>askYN('Вы действительно хотите удалить все данные и начать сначала?',()=>{S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1,gd:-1,up:-1},hdr:true,enc:'utf',bom:false,counts:{},bad:{},blago:{},blind:false};raw=null;save();build();$('map').style.display='none';$('file').value='';$('finfo').textContent='Все данные удалены'});
 function build(){idx={};S.rows.forEach((r,i)=>{tx(r[S.c.bc]).split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
 const num=v=>{const n=parseFloat(String(v||'').replace(/[\s\u00a0]/g,'').replace(',','.'));return isNaN(n)?0:n};
 // find
@@ -156,8 +160,8 @@ function esc(s){return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;
 $('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').value;$('man').value='';lookup(v)}};
 // modal
 function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
-$('mst').textContent=isAdded(i)?'➕ Добавлено вручную (нет в списке)':S.blind?'':'По учёту: '+r[S.c.st];$('mdel').style.display=isAdded(i)?'block':'none';const c=S.counts[i],d=S.bad[i],g=S.blago[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:'',g!==undefined?'Благо: '+g:''].filter(Boolean).join(' · ');setMode('f');
-$('qty').value='';$('qerr').textContent='';$('modal').classList.add('on');setTimeout(()=>$('qty').focus(),100)}
+$('mst1').textContent=isAdded(i)?'➕ Добавлено вручную (нет в списке)':S.blind?'':'По учёту: '+r[S.c.st];$('mdel').style.display=isAdded(i)?'block':'none';const up=S.c.up>=0?num(r[S.c.up]):0;UPP=up>0?up:0;$('mup').textContent=UPP?'Вложения: '+UPP:'';const c=S.counts[i],d=S.bad[i],g=S.blago[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:'',g!==undefined?'Благо: '+g:''].filter(Boolean).join(' · ');setMode('f');
+$('qty').value='';$('pk').value='';$('pc').value='';$('qerr').textContent='';applyPk();$('modal').classList.add('on');setTimeout(focEntry,100)}
 function closeM(){$('modal').classList.remove('on');cur=-1;$('found').innerHTML='';{const t=document.querySelector('.tabs .on').dataset.t;if(t==='s4')renderRest();if(t==='s2')renderList()}setTimeout(focusMan,60)}
 function commit(add){const v=$('qty').value;if(v==='')return;if(/\d{8,}/.test(v)){qmsg('Похоже на штрих-код, а не на количество. Поле очищено.',1);$('qty').value='';return}
 const n=calc(v);if(n===null||n<0){qmsg('Не удалось посчитать выражение',1);return}
@@ -204,7 +208,7 @@ $('dfm').onchange=()=>{try{localStorage.setItem('rev_dm',$('dfm').value)}catch(e
 // mode: fact / defect
 let MODE='f';const MODES={f:'Количество',b:'Бой / брак',g:'Благо'};
 function setMode(m){MODE=m;$('mFact').classList.toggle('sel',m==='f');$('mBad').classList.toggle('sel',m==='b');$('mBlago').classList.toggle('sel',m==='g');$('qty').placeholder=MODES[m]+' (можно: 2×15+5)'}
-$('mFact').onclick=()=>{setMode('f');$('qty').focus()};$('mBad').onclick=()=>{setMode('b');$('qty').focus()};$('mBlago').onclick=()=>{setMode('g');$('qty').focus()};
+$('mFact').onclick=()=>{setMode('f');focEntry()};$('mBad').onclick=()=>{setMode('b');focEntry()};$('mBlago').onclick=()=>{setMode('g');focEntry()};
 // keypad + bluetooth scanner mode
 function calc(t){t=String(t).replace(/×/g,'*').replace(/÷/g,'/').replace(/\s/g,'');if(!/^[0-9.+\-*/()]+$/.test(t))return null;let p=0;
 const ex=()=>{let v=tm();while(t[p]==='+'||t[p]==='-'){const o=t[p++],r=tm();v=o==='+'?v+r:v-r}return v},
@@ -214,16 +218,35 @@ try{const v=ex();if(p!==t.length||!isFinite(v))return null;return Math.round(v*1
 function qmsgE(e,t,bad){e.textContent=t;e.style.color=bad?'var(--bad)':'var(--ac)'}
 function qupdE(i,e){const v=i.value,r=/[+\-×÷]/.test(v.replace(/^-/,''))?calc(v):null;qmsgE(e,r===null?'':'= '+r,0)}
 const qmsg=(t,bad)=>qmsgE($('qerr'),t,bad);
-function mkKp(box,q,e){['7','8','9','⌫','4','5','6','×','1','2','3','+','.','0','−','='].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
+let UPP=0,PKM=false,ACT='k';
+const clean=t=>t.replace(/[*xх]/gi,'×').replace(/\//g,'÷').replace(/,/g,'.').replace(/[^0-9.+\-×÷()]/g,'');
+function mkKp(box,get,upd,msg,hook){['7','8','9','⌫','4','5','6','×','1','2','3','+','.','0','−','='].forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;
 if('⌫×+−='.includes(k))b.style.background='var(--bg)';
-b.onclick=()=>{let v=q.value,bad=0;
+b.onclick=()=>{if(hook&&hook(k))return;const q=get();let v=q.value,bad=0;
 if(k==='⌫')v=v.slice(0,-1);
 else if(k==='='){const r=calc(v);if(r===null){if(v)bad=1}else v=String(r)}
 else if(k==='.'){if(/\d$/.test(v))v+='.'}
 else v+=(k==='−'?'-':k);
-q.value=v;qupdE(q,e);if(bad)qmsgE(e,'Не удалось посчитать',1)};box.appendChild(b)});
-q.oninput=ev=>{ev.target.value=ev.target.value.replace(/[*xх]/gi,'×').replace(/\//g,'÷').replace(/,/g,'.').replace(/[^0-9.+\-×÷()]/g,'');qupdE(q,e)}}
-mkKp($('kp'),$('qty'),$('qerr'));mkKp($('nkp'),$('nq'),$('nqerr'));
+q.value=v;upd();if(bad)msg('Не удалось посчитать')};box.appendChild(b)})}
+// boxes + pieces: "26" and "3" with 12 per box -> 26×12+3
+function pkExpr(){const p=$('pk').value.trim(),s=$('pc').value.trim(),w=x=>/[+\-×÷]/.test(x.replace(/^-/,''))?'('+x+')':x;
+if(!p&&!s)return'';return(p?w(p)+'×'+UPP:'')+(p&&s?'+':'')+(s?w(s):'')}
+function pkUpd(){const p=$('pk').value.trim(),s=$('pc').value.trim(),ex=pkExpr();$('qty').value=ex;if(!ex){qmsg('');return}
+const r=calc(ex);qmsgE($('qerr'),r===null?'Не удалось посчитать':(p?p+' × '+UPP+(s?' + '+s:''):s)+' = '+r,r===null)}
+function setAct(a){ACT=a;$('pk').style.border='2px solid '+(a==='k'?'var(--ac)':'var(--bd)');$('pc').style.border='2px solid '+(a==='c'?'var(--ac)':'var(--bd)')}
+function applyPk(){PKM=UPP>0&&$('pkOn').checked;$('pkbox').style.display=UPP>0?'block':'none';$('pkn').textContent=UPP;
+$('pkf').style.display=PKM?'flex':'none';$('qty').style.display=PKM?'none':'block';setAct('k');if(PKM)pkUpd()}
+function focEntry(){(PKM?$(ACT==='c'?'pc':'pk'):$('qty')).focus()}
+function mUpd(){if(PKM)pkUpd();else qupdE($('qty'),$('qerr'))}
+try{$('pkOn').checked=localStorage.getItem('rev_pk')!=='0'}catch(e){$('pkOn').checked=true}
+$('pkOn').onchange=()=>{try{localStorage.setItem('rev_pk',$('pkOn').checked?'1':'0')}catch(e){}$('qty').value='';$('pk').value='';$('pc').value='';qmsg('');applyPk();focEntry()};
+$('pk').onfocus=()=>setAct('k');$('pc').onfocus=()=>setAct('c');
+$('pk').oninput=ev=>{ev.target.value=clean(ev.target.value);pkUpd()};$('pc').oninput=ev=>{ev.target.value=clean(ev.target.value);pkUpd()};
+$('pk').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();setAct('c');$('pc').focus()}};$('pc').onkeydown=ev=>{if(ev.key==='Enter')commit(false)};
+mkKp($('kp'),()=>PKM?$(ACT==='c'?'pc':'pk'):$('qty'),mUpd,t=>qmsg(t,1),k=>{if(PKM&&k==='+'&&ACT==='k'){setAct('c');return true}});
+$('qty').oninput=ev=>{ev.target.value=clean(ev.target.value);qupdE($('qty'),$('qerr'))};
+mkKp($('nkp'),()=>$('nq'),()=>qupdE($('nq'),$('nqerr')),t=>qmsgE($('nqerr'),t,1));
+$('nq').oninput=ev=>{ev.target.value=clean(ev.target.value);qupdE($('nq'),$('nqerr'))};
 function askYN(t,fn){$('ynt').textContent=t;$('ynm').style.display='flex';$('yny').onclick=()=>{$('ynm').style.display='none';fn()};$('ynn').onclick=()=>{$('ynm').style.display='none'}}
 // not counted list
 let restLim=300;
@@ -275,7 +298,7 @@ if(/\d{8,}/.test(v)){nmsg('Похоже на штрих-код, а не на к�
 const n=calc(v);if(n===null||n<0){nmsg('Не удалось посчитать количество');return}
 if(idx[bc]!==undefined){nmsg('Такой штрих-код уже есть в списке — открыта эта позиция');openItem(idx[bc]);return}
 let pos=S.rows.length;for(let i=S.rows.length-1;i>=0;i--)if(tx(S.rows[i][S.c.bc]).trim()){pos=i+1;break}
-const items=S.rows.filter(r=>tx(r[S.c.bc]).trim()),ns=numStyle(),own=[S.c.bc,S.c.nm,S.c.st,S.c.fc,S.c.bd,S.c.gd];
+const items=S.rows.filter(r=>tx(r[S.c.bc]).trim()),ns=numStyle(),own=[S.c.bc,S.c.nm,S.c.st,S.c.fc,S.c.bd,S.c.gd,S.c.up];
 const r=Array(S.headers.length).fill('');
 if(items.length)for(let j=0;j<r.length;j++){if(own.includes(j))continue;const v0=tx(items[0][j]);if(items.every(x=>tx(x[j])===v0))r[j]=items[0][j]}
 r[S.c.bc]=bc;r[S.c.nm]=nm;if(ns.dec)[S.c.st,S.c.bd,S.c.gd].forEach(j=>{if(j>=0)r[j]=ns.fmt(0)});
