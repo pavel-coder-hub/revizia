@@ -1,4 +1,4 @@
-const V='revizia-v14',F=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const V='revizia-v16',F=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./zxing.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(F.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;

@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#eef5ef;--card:#fff;--tx:#17211a;--mut:#62705f;--ac:#15803d;--btn:#15803d;--ok:#16a34a;--bad:#dc2626;--warn:#ca8a04;--bd:#cfdcd2}
+:root{--h:142;--sa:72%;--al:29%;--st:28%;--sd:70%;--ad:58%;--bg:hsl(var(--h) var(--st) 94%);--card:#fff;--tx:hsl(var(--h) 25% 11%);--mut:hsl(var(--h) 10% 38%);--ac:hsl(var(--h) var(--sa) var(--al));--btn:hsl(var(--h) var(--sa) var(--al));--ok:#16a34a;--bad:#dc2626;--warn:#ca8a04;--bd:hsl(var(--h) 18% 83%)}
 input[type=checkbox]{accent-color:var(--btn)}input:focus,select:focus{outline:2px solid var(--ac)}
-@media(prefers-color-scheme:dark){:root{--bg:#111712;--card:#1a231c;--tx:#e8efe9;--mut:#93a398;--ac:#4ade80;--btn:#15803d;--ok:#4ade80;--bad:#f87171;--warn:#facc15;--bd:#2f3d33}}
+@media(prefers-color-scheme:dark){:root{--bg:hsl(var(--h) 22% 7%);--card:hsl(var(--h) 18% 11%);--tx:hsl(var(--h) 20% 92%);--mut:hsl(var(--h) 10% 62%);--ac:hsl(var(--h) var(--sd) var(--ad));--btn:hsl(var(--h) var(--sa) var(--al));--ok:#4ade80;--bad:#f87171;--warn:#facc15;--bd:hsl(var(--h) 14% 21%)}}
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
 .tabs{display:flex;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
 .tabs button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mut);font-size:13px;white-space:nowrap;border-bottom:3px solid transparent}
@@ -35,7 +35,8 @@ button.b.g.seg{font-size:15px;padding:12px 4px}
 button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 #qerr,.qe{color:var(--bad);font-size:14px;min-height:18px}
 #msg{min-height:22px;font-size:14px}
-</style></head><body>
+</style>
+<script>try{const t=JSON.parse(localStorage.getItem('rev_tv')||'null');if(t){const r=document.documentElement.style;['h','sa','al','st','sd','ad'].forEach((k,i)=>r.setProperty('--'+k,t[i]+(i?'%':'')))}}catch(e){}</script></head><body>
 <div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2" id="t2">Готово</button><button data-t="s4" id="t4">Осталось</button><button data-t="s3">Экспорт</button></div>
 
 <section id="s0" class="on">
@@ -52,6 +53,7 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 <label>Куда записывать благо</label><select id="cGd"></select>
 <label>Колонка «вложение в упаковку» (необязательно)</label><select id="cUp"></select>
 <button class="b" id="apply">Применить и начать</button></div>
+<div class="card"><label style="margin-top:0">Цвет оформления: <b id="thn" style="color:var(--tx)"></b></label><div id="sw" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px"></div></div>
 <div class="card"><label><input type="checkbox" id="blind" style="width:auto;margin-right:6px">Слепая ревизия (не показывать учётный остаток)</label>
 <button class="b g" id="reset" style="color:var(--bad)">Очистить всё и начать заново</button></div>
 </section>
@@ -113,7 +115,8 @@ let detEnc='utf',detBom=false,S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:
 function save(){try{localStorage.setItem('rev2',JSON.stringify(S))}catch(e){$('finfo').textContent='Не удалось сохранить: память заполнена'}updTabs()}
 function load(){try{const j=localStorage.getItem('rev2');if(j){S=JSON.parse(j);S.bad=S.bad||{};S.blago=S.blago||{};if(S.c&&S.c.up===undefined)S.c.up=(S.headers||[]).findIndex(h=>/units_per_package|вложен/i.test(h));if(S.c&&S.c.gd===undefined)S.c.gd=(S.headers||[]).findIndex(h=>/fact_blago|благо/i.test(h));if(S.c&&S.c.bd===undefined)S.c.bd=(S.headers||[]).findIndex(h=>/бой|брак/i.test(h))}}catch(e){}}
 function toast(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--bad)'}
-function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80]);const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=ok?1100:300;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},ok?90:250)}catch(e){}}
+let AC=null;function acx(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}return AC}
+function beep(ok){try{navigator.vibrate&&navigator.vibrate(ok?60:[80,60,80])}catch(e){}try{const a=acx(),o=a.createOscillator(),g=a.createGain();o.frequency.value=ok?1100:300;g.gain.value=.25;o.connect(g);g.connect(a.destination);o.start();setTimeout(()=>{try{o.stop()}catch(e){}},ok?90:250)}catch(e){}}
 // tabs
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='s2')renderList();if(b.dataset.t==='s4')renderRest();if(b.dataset.t==='s3')updName();setTimeout(focusMan,60);if(b.dataset.t!=='s1')stopCam()});
 // csv
@@ -178,14 +181,25 @@ $('flt').oninput=renderList;
 // camera
 let stream=null,timer=null,det=null,stopScanLoop=false,last='',lastT=0,onCode=null;
 $('cam').onclick=()=>{onCode=null;startCam()};
-async function startCam(){
-if(!('BarcodeDetector' in window)){toast('Камера-сканер не поддерживается этим браузером. Используйте поле ввода или Bluetooth-сканер.');return}
-try{det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','codabar']});
+const FMT=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','codabar'];
+let zxP=null;
+function loadZX(){if(window.ZXing)return Promise.resolve();return zxP=zxP||new Promise((ok,no)=>{const e=document.createElement('script');e.src='zxing.min.js';e.onload=ok;e.onerror=()=>{zxP=null;no(new Error('не найден файл zxing.min.js рядом с приложением'))};document.head.appendChild(e)})}
+function zxDet(){const Z=window.ZXing,h=new Map();
+h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.ITF,Z.BarcodeFormat.CODABAR]);
+h.set(Z.DecodeHintType.TRY_HARDER,true);const rd=new Z.MultiFormatReader();rd.setHints(h);
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let n=0;
+return{detect:async v=>{const W=v.videoWidth,H=v.videoHeight;if(!W)return[];const sc=Math.min(1,1000/Math.max(W,H)),w=Math.round(W*sc),hh=Math.round(H*sc),rot=n++%2===1;
+cv.width=rot?hh:w;cv.height=rot?w:hh;cx.setTransform(1,0,0,1,0,0);if(rot){cx.translate(hh,0);cx.rotate(Math.PI/2)}cx.drawImage(v,0,0,w,hh);
+try{return[{rawValue:rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText()}]}catch(e){return[]}}}}
+async function makeDet(){if('BarcodeDetector' in window){try{return new BarcodeDetector({formats:FMT})}catch(e){}}
+toast('Подготовка сканера…',true);await loadZX();return zxDet()}
+async function startCam(){acx();
+try{if(stream)return;det=await makeDet();
 if(stream)return;last='';lastT=0;stopScanLoop=false;
-stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('vid').srcObject=stream;
+stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});const vv=$('vid');vv.muted=true;vv.setAttribute('playsinline','');vv.srcObject=stream;
 $('vid').style.display='block';$('cam').style.display='none';$('stopcam').style.display='block';await $('vid').play();
 clearInterval(timer);timer=setInterval(async()=>{if(stopScanLoop||!stream)return;try{const b=await det.detect($('vid'));if(b.length){const c=b[0].rawValue,t=Date.now();if(c===last&&t-lastT<2500)return;last=c;lastT=t;if(onCode){const fn=onCode;stopCam();fn(c)}else lookup(c)}}catch(e){}},250);toast('Наведите камеру на штрих-код',true)}
-catch(e){toast('Нет доступа к камере: '+e.message)}}
+catch(e){stopCam();toast(e&&e.name==='NotAllowedError'?'Доступ к камере запрещён. Разрешите камеру в настройках телефона для этого приложения / Safari.':'Камера: '+(e&&e.message||e))}}
 function stopCam(){onCode=null;clearInterval(timer);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null;$('vid').style.display='none';$('cam').style.display='block';$('stopcam').style.display='none'}
 $('stopcam').onclick=stopCam;
 // file name: document number (column C) + date (column B)
@@ -288,7 +302,7 @@ $('nname').onfocus=()=>{if(HW)showVk(true)};
 // barcode field: type, hardware scanner, or camera
 const chkBc=()=>{const c=$('nbc').value.trim();if(c&&idx[c]!==undefined)nmsg('Такой штрих-код уже есть в списке: '+tx(S.rows[idx[c]][S.c.nm]));else nmsg('')};
 $('nbc').oninput=chkBc;$('nbc').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('nq').focus()}};
-$('nscan').onclick=()=>{if(!('BarcodeDetector' in window)){nmsg('Камера-сканер не поддерживается этим браузером. Введите код вручную или сканером.');return}
+$('nscan').onclick=()=>{
 onCode=c=>{$('nbc').value=c;beep(true);chkBc();$('nbc').scrollIntoView({block:'center'});$('nq').focus()};window.scrollTo(0,0);startCam()};
 // save the new item into the table
 $('nadd').onclick=()=>{if(!S.rows.length){nmsg('Сначала загрузите файл на вкладке «Файл»');return}
@@ -310,6 +324,17 @@ $('nname').value='';$('nbc').value='';$('nq').value='';$('nqerr').textContent=''
 $('mdel').onclick=()=>{if(!isAdded(cur))return;const i=cur;askYN('Удалить позицию «'+tx(S.rows[i][S.c.nm])+'» из файла?',()=>{
 const sh=o=>{const q={};Object.keys(o).forEach(k=>{k=+k;if(k===i)return;q[k>i?k-1:k]=o[k]});return q};
 S.rows.splice(i,1);S.counts=sh(S.counts);S.bad=sh(S.bad);S.blago=sh(S.blago);S.nAdd--;if(!S.nAdd)S.nBase=null;build();save();closeM()})};
+// colour themes
+const THEMES=[{n:'Зелёный',h:142,sa:72,al:29,st:28,sd:70,ad:58},{n:'Синий',h:215,sa:80,al:49,st:30,sd:80,ad:63},{n:'Бирюзовый',h:178,sa:80,al:27,st:28,sd:70,ad:58},{n:'Фиолетовый',h:265,sa:65,al:50,st:28,sd:75,ad:70},{n:'Розовый',h:330,sa:75,al:48,st:30,sd:80,ad:65},{n:'Вишнёвый',h:350,sa:70,al:50,st:28,sd:75,ad:66},{n:'Оранжевый',h:24,sa:90,al:39,st:30,sd:85,ad:58},{n:'Графитовый',h:220,sa:10,al:30,st:6,sd:10,ad:59}];
+function hsl2hex(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12,c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(255*c).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)}
+function setTheme(i,save){const t=THEMES[i]||THEMES[0],r=document.documentElement.style;
+[['h',t.h,''],['sa',t.sa,'%'],['al',t.al,'%'],['st',t.st,'%'],['sd',t.sd,'%'],['ad',t.ad,'%']].forEach(x=>r.setProperty('--'+x[0],x[1]+x[2]));
+const m=document.querySelector('meta[name=theme-color]');if(m)m.content=hsl2hex(t.h,t.sa,t.al);
+$('thn').textContent=t.n;[...$('sw').children].forEach((b,j)=>{b.style.boxShadow=j===i?'0 0 0 3px var(--card),0 0 0 6px var(--tx)':'none'});
+if(save)try{localStorage.setItem('rev_theme',String(i));localStorage.setItem('rev_tv',JSON.stringify([t.h,t.sa,t.al,t.st,t.sd,t.ad]))}catch(e){}}
+THEMES.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.title=t.n;b.setAttribute('aria-label',t.n);
+b.style.cssText='width:44px;height:44px;border-radius:50%;border:0;padding:0;background:hsl('+t.h+' '+t.sa+'% '+t.al+'%)';b.onclick=()=>setTheme(i,true);$('sw').appendChild(b)});
+let thI=0;try{thI=parseInt(localStorage.getItem('rev_theme'))||0}catch(e){}setTheme(thI,false);
 // export
 const E1251=(()=>{const m={},d=new TextDecoder('windows-1251');for(let b=128;b<256;b++)m[d.decode(new Uint8Array([b]))]=b;return m})();
 function enc1251(s){const o=[];for(const ch of s){const c=ch.codePointAt(0);o.push(c<128?c:(E1251[ch]??63))}return new Uint8Array(o)}
