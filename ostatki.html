@@ -21,13 +21,12 @@ small{opacity:.7}
 <div id="res"></div>
 <p><small id="info">Загрузка…</small></p>
 <button id="upd">Обновить остатки</button>
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
 // ВСТАВЬТЕ СЮДА ссылку из Google Apps Script (заканчивается на /exec)
 const DATA_URL = 'https://script.google.com/macros/s/AKfycbxOqXSzicHLCsGIggYW4Ju0RIFiYuHAIdYjkM3pgtwooJHDKHVELXrrEYushnR5WO0c/exec';
 
 const $ = id => document.getElementById(id);
-let items = [], reader = null;
+let items = [], stream = null, timer = null, run = 0;
 const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const norm = s => String(s).replace(/\s/g, '').replace(/^0+/, '');
 
@@ -94,22 +93,45 @@ function search(s) {
   ).join('') || `<div class="card">Товар не найден: ${esc(s)}</div>`;
 }
 
+// Сканер такой же, как в ревизии
+const FMT=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','codabar'];
+let zxP=null;
+function loadZX(){if(window.ZXing)return Promise.resolve();return zxP=zxP||new Promise((ok,no)=>{const e=document.createElement('script');e.src='zxing.min.js';e.onload=ok;e.onerror=()=>{zxP=null;no(new Error('не найден файл zxing.min.js рядом с приложением'))};document.head.appendChild(e)})}
+function zxDet(){const Z=window.ZXing,h=new Map();
+h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.ITF,Z.BarcodeFormat.CODABAR]);
+h.set(Z.DecodeHintType.TRY_HARDER,true);const rd=new Z.MultiFormatReader();rd.setHints(h);
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let n=0;
+return{detect:async v=>{const W=v.videoWidth,H=v.videoHeight;if(!W)return[];const sc=Math.min(1,1000/Math.max(W,H)),w=Math.round(W*sc),hh=Math.round(H*sc),rot=n++%2===1;
+cv.width=rot?hh:w;cv.height=rot?w:hh;cx.setTransform(1,0,0,1,0,0);if(rot){cx.translate(hh,0);cx.rotate(Math.PI/2)}cx.drawImage(v,0,0,w,hh);
+try{return[{rawValue:rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText()}]}catch(e){return[]}}}}
+async function makeDet(){if('BarcodeDetector' in window){try{return new BarcodeDetector({formats:FMT})}catch(e){}}
+await loadZX();return zxDet()}
 function stop() {
-  if (reader) reader.reset();
-  reader = null; $('v').hidden = true; $('scan').textContent = 'Сканировать штрих-код';
+  run++; clearTimeout(timer);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; $('v').srcObject = null; $('v').hidden = true; $('scan').textContent = 'Сканировать штрих-код';
 }
 
 $('scan').onclick = async () => {
-  if (reader) return stop();
+  if ($('scan').textContent === 'Отмена') return stop();
+  const me = ++run;
+  $('scan').textContent = 'Отмена'; $('res').innerHTML = '';
   try {
-    reader = new ZXing.BrowserMultiFormatReader();
-    $('v').hidden = false; $('scan').textContent = 'Отмена'; $('res').innerHTML = '';
-    await reader.decodeFromConstraints({video: {facingMode: 'environment'}}, $('v'), r => {
-      if (!r || !reader) return;
-      stop(); $('q').value = r.getText(); search(r.getText());
+    const det = await makeDet();
+    const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+    if (me !== run) return s.getTracks().forEach(t => t.stop());
+    stream = s; $('v').srcObject = s; $('v').hidden = false; await $('v').play();
+    const tick = async () => {
+      let found = [];
+      try { found = await det.detect($('v')); } catch (e) {}
+      if (me !== run) return;
+      if (!found.length) { timer = setTimeout(tick, 120); return; }
+      const code = found[0].rawValue;
+      stop(); $('q').value = code; search(code);
       if (navigator.vibrate) navigator.vibrate(100);
-    });
-  } catch (e) { stop(); $('res').textContent = 'Камера не открылась. Разрешите доступ к камере.'; }
+    };
+    tick();
+  } catch (e) { if (me === run) { stop(); $('res').textContent = 'Камера не открылась: ' + e.message; } }
 };
 $('q').oninput = () => search($('q').value);
 $('upd').onclick = async () => { await update(); search($('q').value); };
