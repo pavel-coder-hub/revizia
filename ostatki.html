@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#15803d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Остатки</title>
+<style>
+:root{color-scheme:light dark}
+body{font:18px system-ui,sans-serif;max-width:480px;margin:auto;padding:12px}
+button,input{font:inherit;width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1px solid #888;margin-top:8px}
+button{background:#15803d;color:#fff;border:0}
+video{width:100%;border-radius:10px;margin-top:8px}
+.card{border-bottom:1px solid #888;padding:12px 0}
+.num{font-size:64px;font-weight:700;line-height:1.1}
+small{opacity:.7}
+</style></head><body>
+<button id="scan">Сканировать штрих-код</button>
+<video id="v" playsinline muted hidden></video>
+<input id="q" placeholder="Штрих-код или название" enterkeyhint="search">
+<div id="res"></div>
+<p><small id="info">Загрузка…</small></p>
+<button id="upd">Обновить остатки</button>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+// ВСТАВЬТЕ СЮДА ссылку из Google Apps Script (заканчивается на /exec)
+const DATA_URL = 'ВСТАВЬТЕ_ССЫЛКУ';
+
+const $ = id => document.getElementById(id);
+let items = [], reader = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+const norm = s => String(s).replace(/\s/g, '').replace(/^0+/, '');
+
+function parseCSV(t) {
+  const first = t.split('\n').slice(0, 20).join('');
+  const d = [';', '\t', ','].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i+1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"' && !f) q = true;
+    else if (c === d) { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f.replace(/\r$/, '')); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+function load(j) {
+  const bytes = Uint8Array.from(atob(j.data), c => c.charCodeAt(0));
+  let text;
+  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); }
+  catch (e) { text = new TextDecoder('windows-1251').decode(bytes); }
+  const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+  const h = rows.findIndex(r => r.some(v => /штрих|barcode/i.test(v)));
+  if (h < 0) throw Error('в файле не найдена колонка «Штрих-код»');
+  const find = re => rows[h].findIndex(v => re.test(v));
+  const bc = find(/штрих|barcode/i), nm = find(/наимен|товар|номенкл|sku_name/i);
+  let st = find(/остаток\s*ед|stock_doc/i);
+  if (st < 0) st = find(/остаток|stock|количество/i);
+  if (st < 0) throw Error('в файле не найдена колонка «Остаток»');
+  items = rows.slice(h + 1).filter(r => r[bc] || r[nm]).map(r => ({
+    codes: String(r[bc] || '').split(/[,;|\/]/).map(norm).filter(Boolean),
+    bc: r[bc] || '', name: r[nm] || '', st: r[st] || '0'
+  }));
+  $('info').textContent = `Выгрузка от ${new Date(j.date).toLocaleString('ru')}, товаров: ${items.length}`;
+}
+
+async function update() {
+  $('info').textContent = 'Загрузка…';
+  try {
+    const j = await (await fetch(DATA_URL, {cache: 'no-store'})).json();
+    if (j.error) throw Error(j.error);
+    load(j);
+    try { localStorage.setItem('stock', JSON.stringify(j)); } catch (e) {}
+  } catch (e) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('stock')); if (saved) load(saved); } catch (x) {}
+    $('info').textContent = (saved ? $('info').textContent + '. Это сохранённая копия. ' : '') + 'Не удалось обновить: ' + e.message;
+  }
+}
+
+function search(s) {
+  s = s.trim(); if (!s) { $('res').innerHTML = ''; return; }
+  const code = norm(s);
+  let found = items.filter(i => i.codes.includes(code));
+  if (!found.length && s.length > 2) found = items.filter(i => i.name.toLowerCase().includes(s.toLowerCase())).slice(0, 20);
+  $('res').innerHTML = found.map(i =>
+    `<div class="card">${esc(i.name)}<div class="num">${esc(i.st)}</div><small>${esc(i.bc)}</small></div>`
+  ).join('') || `<div class="card">Товар не найден: ${esc(s)}</div>`;
+}
+
+function stop() {
+  if (reader) reader.reset();
+  reader = null; $('v').hidden = true; $('scan').textContent = 'Сканировать штрих-код';
+}
+
+$('scan').onclick = async () => {
+  if (reader) return stop();
+  try {
+    reader = new ZXing.BrowserMultiFormatReader();
+    $('v').hidden = false; $('scan').textContent = 'Отмена'; $('res').innerHTML = '';
+    await reader.decodeFromConstraints({video: {facingMode: 'environment'}}, $('v'), r => {
+      if (!r || !reader) return;
+      stop(); $('q').value = r.getText(); search(r.getText());
+      if (navigator.vibrate) navigator.vibrate(100);
+    });
+  } catch (e) { stop(); $('res').textContent = 'Камера не открылась. Разрешите доступ к камере.'; }
+};
+$('q').oninput = () => search($('q').value);
+$('upd').onclick = async () => { await update(); search($('q').value); };
+update();
+</script></body></html>
