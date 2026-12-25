@@ -40,7 +40,10 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 <div class="tabs"><button data-t="s0" class="on">Файл</button><button data-t="s1">Скан</button><button data-t="s2" id="t2">Готово</button><button data-t="s4" id="t4">Осталось</button><button data-t="s3">Экспорт</button></div>
 
 <section id="s0" class="on">
-<div class="card"><label>Файл из 1С (CSV)</label><input type="file" id="file" accept=".csv,.txt,.tsv">
+<div class="card"><label style="margin-top:0">Файл из 1С (CSV)</label>
+<button class="b" id="drvOpen" type="button" style="font-size:18px;padding:15px">📂 Выбрать файл на Google Диске</button>
+<a href="https://drive.google.com/drive/folders/1VC45a0UEalc58FuFXtDX9SM4sOqhySwy" target="_blank" rel="noopener" style="display:block;margin:10px 0 2px;color:var(--ac);font-size:14px">Открыть папку в Google Диске ↗</a>
+<label>Или файл из памяти телефона</label><input type="file" id="file" accept=".csv,.txt,.tsv">
 <div id="finfo" class="m" style="margin-top:8px"></div></div>
 <div class="card" id="map" style="display:none">
 <label><input type="checkbox" id="hdr" checked style="width:auto;margin-right:6px">В файле есть строка заголовков таблицы</label>
@@ -94,8 +97,16 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 <label>Разделитель</label><select id="sep"><option value=";">;</option><option value="&#9;">Tab</option><option value=",">,</option></select></div>
 <label>Формула разницы (только на экране программы, в файл не пишется)</label><select id="dfm"><option value="a">Учёт − факт − бой/брак (недостача со знаком «+»)</option><option value="b">Факт + бой/брак − учёт (недостача со знаком «−»)</option></select>
 <div class="m" id="fname" style="margin:10px 0 0"></div>
-<button class="b" id="exp">Скачать CSV</button></div></section>
+<button class="b" id="exp">Скачать CSV</button></div>
+<div class="card"><label style="margin-top:0;color:var(--tx);font-weight:600">☁️ Google Диск</label>
+<div class="m">При нажатии «Скачать CSV» файл сохраняется на телефон и сразу отправляется в папку на Google Диске (если есть интернет).</div>
+<div class="row"><button class="b g" id="gtest" type="button">Проверить связь</button><button class="b g" id="gflush" type="button">Отправить неотправленное</button></div>
+<div id="gst" class="m" style="margin-top:8px"></div></div></section>
 
+<div id="dmodal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:15;align-items:flex-end"><div style="background:var(--card);width:100%;border-radius:16px 16px 0 0;padding:16px;max-height:88vh;display:flex;flex-direction:column">
+<div class="big" style="font-size:18px">Файлы на Google Диске</div><div id="dstat" class="m" style="margin:4px 0 8px"></div>
+<div id="dlist" style="overflow-y:auto;flex:1;min-height:60px"></div>
+<div class="row" style="margin-top:6px"><button class="b g" id="dref" type="button">Обновить</button><button class="b g" id="dclose" type="button">Закрыть</button></div></div></div>
 <div id="ynm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;align-items:center;justify-content:center;padding:20px"><div style="background:var(--card);border-radius:16px;padding:18px;width:100%;max-width:420px">
 <div id="ynt" style="font-size:18px;font-weight:600"></div>
 <div class="row" style="margin-top:6px"><button class="b" id="yny" type="button" style="background:var(--bad)">Да</button><button class="b g" id="ynn" type="button">Нет</button></div></div></div>
@@ -128,9 +139,9 @@ else if(ch==='"')q=true;else if(ch===d){row.push(f);f=''}
 else if(ch==='\n'){row.push(f.replace(/\r$/,''));r.push(row);row=[];f=''}else f+=ch}
 if(f||row.length){row.push(f);r.push(row)}while(r.length&&r[r.length-1].every(v=>!String(v).trim()))r.pop();return r}
 function decode(buf){try{const t=new TextDecoder('utf-8',{fatal:true}).decode(buf);detEnc='utf';return t}catch(e){detEnc='1251';return new TextDecoder('windows-1251').decode(buf)}}
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{
-const u=new Uint8Array(fr.result);detBom=u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;
-raw=parseCSV(decode(fr.result).replace(/^\uFEFF/,''));$('finfo').textContent='Строк в файле: '+raw.length;fillMap(true)};fr.readAsArrayBuffer(f)};
+function loadBuf(ab,src){const u=new Uint8Array(ab);detBom=u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;
+raw=parseCSV(decode(ab).replace(/^\uFEFF/,''));$('finfo').textContent=(src?src+' · ':'')+'Строк в файле: '+raw.length;fillMap(true)}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>loadBuf(fr.result,'');fr.readAsArrayBuffer(f)};
 function fillMap(first){if(!raw||!raw.length)return;$('map').style.display='block';const h=$('hdr').checked;
 if(first===true){const k=raw.slice(0,80).findIndex(r=>r.some(v=>/штрих|barcode/i.test(v)));$('hrow').value=k<0?1:k+1}
 const hi=h?Math.max(0,Math.min(raw.length-1,(+$('hrow').value||1)-1)):0,row=raw[hi],n=row.length;
@@ -337,6 +348,45 @@ if(save)try{localStorage.setItem('rev_theme',String(i));localStorage.setItem('re
 THEMES.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.title=t.n;b.setAttribute('aria-label',t.n);
 b.style.cssText='width:44px;height:44px;border-radius:50%;border:0;padding:0;background:hsl('+t.h+' '+t.sa+'% '+t.al+'%)';b.onclick=()=>setTheme(i,true);$('sw').appendChild(b)});
 let thI=0;try{thI=parseInt(localStorage.getItem('rev_theme'))||0}catch(e){}setTheme(thI,false);
+// Google Drive (Apps Script web app): send results, list and open files of the working folder
+const GAS='https://script.google.com/macros/s/AKfycbxJ71vhKJUJkJfYaMJ8XHlBd5V0tVM9I7B0smxUyLJpXdGd9NLorHDOLVgHz6D4YCcyaA/exec';
+const gq=()=>{try{return JSON.parse(localStorage.getItem('rev_gq')||'[]')}catch(e){return[]}};
+const gqs=a=>{try{localStorage.setItem('rev_gq',JSON.stringify(a))}catch(e){gst('Не хватает памяти телефона для очереди отправки')}};
+function gst(t){$('gst').textContent=t}
+function gBtn(){const n=gq().length;$('gflush').textContent='Отправить неотправленное'+(n?' ('+n+')':'')}
+function b64(u){let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)}
+function unb64(b){const t=atob(b),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u}
+async function gPost(obj){const r=await fetch(GAS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(obj),redirect:'follow'});
+const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('скрипт ответил не так, как ожидалось: в Google-скрипт нужно добавить новую версию с функцией doPost')}return j}
+async function gSend(name,bytes){const item={name,data:b64(bytes),ts:Date.now()};
+if(!navigator.onLine){gqs(gq().concat([item]));gBtn();gst('Нет интернета: файл скачан на телефон, на Диск отправлю, когда появится связь');return}
+gst('Отправляю на Google Диск…');
+try{const j=await gPost({name,data:item.data});if(!j.ok)throw new Error(j.error||'ошибка скрипта');gst('✅ Отправлено на Google Диск: '+(j.name||name))}
+catch(e){gqs(gq().concat([item]));gBtn();gst('Не удалось отправить на Диск ('+e.message+'). Файл скачан на телефон, отправка повторится позже')}}
+let gBusy=false;
+async function gFlush(){if(gBusy||!navigator.onLine)return;const q=gq();if(!q.length)return;
+gBusy=true;try{while(q.length){const it=q[0],j=await gPost({name:it.name,data:it.data});if(!j.ok)throw new Error(j.error||'ошибка скрипта');q.shift();gqs(q);gst('✅ Отправлено на Google Диск: '+(j.name||it.name))}}
+catch(e){gst('Не отправлено: '+e.message)}finally{gBusy=false;gBtn()}}
+$('gtest').onclick=async()=>{if(!navigator.onLine){gst('Нет интернета');return}gst('Проверяю связь…');
+try{const j=await gPost({action:'ping'});gst(j.ok?'✅ Связь есть. Папка на Диске: '+(j.folder||'—'):'Скрипт ответил ошибкой: '+(j.error||'неизвестно'))}catch(e){gst('Нет связи: '+e.message)}};
+$('gflush').onclick=()=>{if(!navigator.onLine){gst('Нет интернета');return}if(!gq().length){gst('Неотправленных файлов нет');return}gFlush()};
+window.addEventListener('online',gFlush);gBtn();setTimeout(gFlush,4000);
+// file picker: list of files from the Drive folder
+const dsz=n=>n>=1048576?(n/1048576).toFixed(1)+' МБ':Math.max(1,Math.round(n/1024))+' КБ';
+async function drvList(){$('dlist').innerHTML='';
+if(!navigator.onLine){$('dstat').textContent='Нет интернета. Закройте окно и выберите файл из памяти телефона.';return}
+$('dstat').textContent='Загружаю список…';
+try{const j=await gPost({action:'list'});if(!j.ok)throw new Error(j.error||'ошибка скрипта');
+$('dstat').textContent=j.files.length?'Нажмите на нужный файл (сверху самые новые):':'В папке нет CSV-файлов';
+$('dlist').innerHTML=j.files.map((f,i)=>`<div class="it" data-i="${i}" style="padding:12px 0"><div>${esc(f.name)}<br><small>${new Date(f.t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${dsz(f.size)}</small></div><div style="align-self:center;color:var(--mut);font-size:22px">›</div></div>`).join('');
+$('dlist').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>drvPick(j.files[+el.dataset.i]))}
+catch(e){$('dstat').textContent='Не удалось получить список: '+e.message}}
+async function drvPick(f){$('dlist').innerHTML='';$('dstat').textContent='Загружаю «'+f.name+'»…';
+try{const j=await gPost({action:'get',id:f.id});if(!j.ok)throw new Error(j.error||'ошибка скрипта');
+const u=unb64(j.data);$('dmodal').style.display='none';loadBuf(u.buffer,'Файл с Google Диска: '+(j.name||f.name));setTimeout(()=>{try{$('map').scrollIntoView({block:'start'})}catch(e){}},60)}
+catch(e){$('dstat').textContent='Не удалось загрузить файл: '+e.message;$('dlist').innerHTML=''}}
+$('drvOpen').onclick=()=>{$('dmodal').style.display='flex';drvList()};
+$('dref').onclick=drvList;$('dclose').onclick=()=>{$('dmodal').style.display='none'};
 // export
 const E1251=(()=>{const m={},d=new TextDecoder('windows-1251');for(let b=128;b<256;b++)m[d.decode(new Uint8Array([b]))]=b;return m})();
 function enc1251(s){const o=[];for(const ch of s){const c=ch.codePointAt(0);o.push(c<128?c:(E1251[ch]??63))}return new Uint8Array(o)}
@@ -352,8 +402,8 @@ S.rows.forEach((r,i)=>{if(!tx(r[S.c.bc]).trim()){aoa.push(r);return}
 const c=S.counts[i],d=S.bad[i],g=S.blago[i];r=r.slice();while(r.length<H.length)r.push('');
 if(c!==undefined)r[fc]=ns.fmt(c);if(d!==undefined&&bd>=0)r[bd]=ns.fmt(d);if(g!==undefined&&gd>=0)r[gd]=ns.fmt(g);aoa.push(r)});
 const q=v=>{v=String(v??'');return v.includes(sep)||/["\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},txt=aoa.map(r=>r.map(q).join(sep)).join('\r\n');
-const blob=new Blob([$('enc').value==='1251'?enc1251(txt):(S.bom?'\uFEFF':'')+txt],{type:'text/csv'});
-const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=outBase()+'.csv';document.body.appendChild(a);a.click();a.remove()};
+const bytes=$('enc').value==='1251'?enc1251(txt):new TextEncoder().encode((S.bom?'\uFEFF':'')+txt),blob=new Blob([bytes],{type:'text/csv'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=outBase()+'.csv';document.body.appendChild(a);a.click();a.remove();gSend(outBase()+'.csv',bytes)};
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 applyHW();load();build();updTabs();$('enc').value=S.enc||'utf';$('blind').checked=!!S.blind;if(S.rows.length)$('finfo').textContent='Загружено товаров: '+nItems()+', посчитано: '+Object.keys(S.counts).length;
 </script></body></html>
