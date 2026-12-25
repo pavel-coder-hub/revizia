@@ -31,6 +31,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:38vh;object-fit:c
 .big{font-size:20px;font-weight:600;margin:4px 0}
 
 .kpg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.kpg button{font-size:24px;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}.vk{display:grid;gap:5px;margin-top:8px}.vk .r{display:flex;gap:4px}.vk button{flex:1;min-width:0;padding:12px 0;font-size:17px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+mark{background:var(--warn);color:#000;border-radius:3px;padding:0 1px}
 button.b.g.seg{font-size:15px;padding:12px 4px}
 button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 #qerr,.qe{color:var(--bad);font-size:14px;min-height:18px}
@@ -67,8 +68,8 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 <button class="b g" id="stopcam" style="display:none">Отмена</button>
 <div id="msg"></div>
 <label style="color:var(--tx);margin-top:14px"><input type="checkbox" id="hw" style="width:auto;margin-right:6px">Работаю с Bluetooth-сканером</label>
-<label>Штрих-код или часть названия (сканер / вручную)</label>
-<input id="man" inputmode="search" autocomplete="off" placeholder="Введите и нажмите Enter">
+<label>Поиск товара: название или штрих-код (список виден сразу при вводе)</label>
+<input id="man" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Начните вводить название или штрих-код">
 <div id="found"></div>
 <div class="card" id="ncard" style="margin-top:14px">
 <button class="b g" id="ntog" type="button" style="margin:0">➕ Товар не из списка</button>
@@ -85,7 +86,8 @@ button.b.g.seg.sel{background:var(--btn);color:#fff;border:1px solid var(--btn)}
 </section>
 
 <section id="s2"><div class="card"><div id="stat" class="m"></div>
-<div id="legend" class="m" style="margin-top:4px"><span style="color:var(--bad)">● недостача</span> &nbsp;<span style="color:var(--ok)">● совпало</span> &nbsp;<span style="color:var(--warn)">● излишек</span></div><input id="flt" placeholder="Фильтр по названию" style="margin-top:8px"></div><div class="card" id="list"></div></section>
+<div id="legend" class="m" style="margin-top:4px"><span style="color:var(--bad)">● недостача</span> &nbsp;<span style="color:var(--ok)">● совпало</span> &nbsp;<span style="color:var(--warn)">● излишек</span></div><select id="sortSel" style="margin-top:8px"><option value="last">Сначала последние введённые</option><option value="name">По наименованию (А → Я)</option><option value="short">Недостача — сначала самая большая</option><option value="over">Излишек — сначала самый большой</option><option value="abs">Любое отклонение — сначала самое большое</option></select>
+<input id="flt" placeholder="Фильтр по названию или штрих-коду" style="margin-top:8px"></div><div class="card" id="list"></div></section>
 
 <section id="s4"><div class="card"><div id="rstat" class="m"></div>
 <input id="rflt" placeholder="Поиск по названию или штрих-коду" style="margin-top:8px">
@@ -161,7 +163,8 @@ S.enc=detEnc;$('enc').value=detEnc;S.bom=detBom;S.counts={};S.bad={};S.blago={};
 const nItems=()=>S.rows.filter(r=>tx(r[S.c.bc]).trim()).length;
 $('blind').onchange=()=>{S.blind=$('blind').checked;save()};
 $('reset').onclick=()=>askYN('Вы действительно хотите удалить все данные и начать сначала?',()=>{S={headers:[],pre:[],rows:[],c:{bc:0,nm:1,st:2,fc:-1,dc:-1,gd:-1,up:-1},hdr:true,enc:'utf',bom:false,counts:{},bad:{},blago:{},blind:false};raw=null;save();build();$('map').style.display='none';$('file').value='';$('finfo').textContent='Все данные удалены'});
-function build(){idx={};S.rows.forEach((r,i)=>{tx(r[S.c.bc]).split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
+let HAY=[];
+function build(){idx={};HAY=S.rows.map(r=>(tx(r[S.c.nm])+' '+tx(r[S.c.bc])).toLowerCase());S.rows.forEach((r,i)=>{tx(r[S.c.bc]).split(/[\s,;]+/).forEach(b=>{b=b.trim();if(b)idx[b]=i})})}
 const num=v=>{const n=parseFloat(String(v||'').replace(/[\s\u00a0]/g,'').replace(',','.'));return isNaN(n)?0:n};
 // find
 function lookup(q){q=q.trim();if(!q)return;if(idx[q]!==undefined){beep(true);openItem(idx[q]);return true}
@@ -172,7 +175,23 @@ if(res.length===1&&/^\d{6,}$/.test(q)===false){openItem(res[0]);return true}
 toast('Найдено совпадений: '+res.length+' (показаны первые 20)',true);
 res.forEach(i=>{const d=document.createElement('div');d.className='it';d.innerHTML=`<div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}</small></div>`;d.onclick=()=>openItem(i);fd.appendChild(d)});return false}
 function esc(s){return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
-$('man').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=$('man').value;$('man').value='';lookup(v)}};
+// live search: every typed character narrows the list (several words = all must match)
+function findItems(q){const T=q.toLowerCase().split(/\s+/).filter(Boolean),res=[];let total=0;
+if(T.length)for(let i=0;i<HAY.length;i++){const h=HAY[i];let ok=true;for(let k=0;k<T.length;k++)if(!h.includes(T[k])){ok=false;break}if(ok){total++;if(res.length<30)res.push(i)}}
+return{res,total,T}}
+function hl(text,T){const t=tx(text);if(!T.length)return esc(t);const re=new RegExp('('+T.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');return t.split(re).map((p,k)=>k%2?'<mark>'+esc(p)+'</mark>':esc(p)).join('')}
+function renderFound(){const q=$('man').value.trim(),fd=$('found');if(!q){fd.innerHTML='';return}
+const{res,total,T}=findItems(q);
+if(!total){fd.innerHTML='<div class="m" style="margin-top:8px">Ничего не найдено'+(/^\d{8,}$/.test(q)?'<br><button class="b g" id="fAdd" type="button">➕ Добавить как новый товар</button>':'')+'</div>';
+if($('fAdd'))$('fAdd').onclick=()=>{if($('nbody').style.display==='none')$('ntog').click();$('nbc').value=q;chkBc();$('nname').focus()};return}
+fd.innerHTML='<div class="m" style="margin:8px 0 2px">Найдено: '+total+(total>res.length?' (показаны первые '+res.length+', уточните запрос)':'')+'</div>'+
+res.map(i=>{const c=S.counts[i];return `<div class="it" data-i="${i}" style="padding:10px 0"><div>${hl(S.rows[i][S.c.nm],T)}<br><small>${hl(S.rows[i][S.c.bc],T)}${S.blind?'':' · учёт '+esc(fq(S.rows[i][S.c.st]))}</small></div><div style="align-self:center;white-space:nowrap">${c!==undefined?'<b style="color:var(--ok)">✓ '+c+'</b>':'<span style="color:var(--mut);font-size:22px">›</span>'}</div></div>`}).join('');
+fd.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{$('man').value='';openItem(+el.dataset.i)})}
+$('man').oninput=renderFound;
+$('man').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=$('man').value.trim();if(!v)return;
+if(idx[v]!==undefined){$('man').value='';$('found').innerHTML='';beep(true);openItem(idx[v]);return}
+const f=findItems(v);if(f.total===1){$('man').value='';$('found').innerHTML='';openItem(f.res[0]);return}
+if(!f.total){beep(false);toast('Не найдено: '+v)}};
 // modal
 function openItem(i){cur=i;stopCam();const r=S.rows[i];$('mbc').textContent=r[S.c.bc];$('mnm').textContent=r[S.c.nm];
 $('mst1').textContent=isAdded(i)?'➕ Добавлено вручную (нет в списке)':S.blind?'':'По учёту: '+fq(r[S.c.st]);$('mdel').style.display=isAdded(i)?'block':'none';const up=S.c.up>=0?num(r[S.c.up]):0;UPP=up>0?up:0;$('mup').textContent=UPP?'Вложения: '+UPP:'';const c=S.counts[i],d=S.bad[i],g=S.blago[i];$('mcur').textContent=[c!==undefined?'Уже посчитано: '+c:'',d!==undefined?'Бой / брак: '+d:'',g!==undefined?'Благо: '+g:''].filter(Boolean).join(' · ');setMode('f');
@@ -184,12 +203,20 @@ const T=MODE==='b'?S.bad:MODE==='g'?S.blago:S.counts;T[cur]=add?num(T[cur])+n:n;
 $('mrep').onclick=()=>commit(false);$('madd').onclick=()=>commit(true);$('mcan').onclick=closeM;
 $('qty').onkeydown=e=>{if(e.key==='Enter')commit(false)};
 // list
-function renderList(){$('legend').style.display=S.blind?'none':'';const f=$('flt').value.toLowerCase(),keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad),...Object.keys(S.blago)])].map(Number).sort((a,b)=>b-a);
-$('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems();
-$('list').innerHTML=keys.filter(i=>!f||tx(S.rows[i][S.c.nm]).toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],g=S.blago[i],d=c===undefined?0:diffOf(i),sc=S.blind?'inherit':({'-1':'var(--bad)','0':'var(--ok)','1':'var(--warn)'}[stOf(i)]||'inherit');
+function renderList(){$('legend').style.display=S.blind?'none':'';const f=$('flt').value.toLowerCase(),DS=['short','over','abs'];let sm=$('sortSel').value;
+[...$('sortSel').options].forEach(o=>{if(DS.includes(o.value))o.disabled=S.blind});if(S.blind&&DS.includes(sm))sm='last';
+const keys=[...new Set([...Object.keys(S.counts),...Object.keys(S.bad),...Object.keys(S.blago)])].map(Number).sort((a,b)=>b-a);
+const byD=g=>(a,b)=>{const x=dlt(a),y=dlt(b);if(x===null||y===null)return x===y?0:x===null?1:-1;return g(x,y)};
+if(sm==='name')keys.sort((a,b)=>tx(S.rows[a][S.c.nm]).localeCompare(tx(S.rows[b][S.c.nm]),'ru'));
+else if(sm==='short')keys.sort(byD((x,y)=>x-y));else if(sm==='over')keys.sort(byD((x,y)=>y-x));else if(sm==='abs')keys.sort(byD((x,y)=>Math.abs(y)-Math.abs(x)));
+let ns=0,no=0;keys.forEach(i=>{const t=stOf(i);if(t<0)ns++;else if(t>0)no++});
+$('stat').textContent='Посчитано позиций: '+keys.length+' из '+nItems()+(S.blind?'':' · недостач: '+ns+' · излишков: '+no);
+$('list').innerHTML=keys.filter(i=>!f||(tx(S.rows[i][S.c.nm])+' '+tx(S.rows[i][S.c.bc])).toLowerCase().includes(f)).slice(0,300).map(i=>{const c=S.counts[i],b=S.bad[i],g=S.blago[i],d=c===undefined?0:diffOf(i),sc=S.blind?'inherit':({'-1':'var(--bad)','0':'var(--ok)','1':'var(--warn)'}[stOf(i)]||'inherit');
 return `<div class="it" data-i="${i}"><div>${esc(S.rows[i][S.c.nm])}<br><small>${esc(S.rows[i][S.c.bc])}${isAdded(i)?' · ➕ вручную':S.blind?'':' · учёт '+esc(fq(S.rows[i][S.c.st]))}</small></div><div><b style="color:${sc}">${c===undefined?'—':c}</b>${b!==undefined?`<br><small style="color:var(--mut)">брак ${b}</small>`:''}${g!==undefined?`<br><small style="color:var(--mut)">благо ${g}</small>`:''}${S.blind||c===undefined?'':`<br><small style="color:${sc}">${d>0?'+':''}${Math.round(d*1000)/1000}</small>`}</div></div>`}).join('')||'<div class="m">Пока пусто</div>';
 $('list').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openItem(+el.dataset.i))}
 $('flt').oninput=renderList;
+try{$('sortSel').value=localStorage.getItem('rev_sort')||'last'}catch(e){}
+$('sortSel').onchange=()=>{try{localStorage.setItem('rev_sort',$('sortSel').value)}catch(e){}renderList()};
 // camera
 let stream=null,timer=null,det=null,stopScanLoop=false,last='',lastT=0,onCode=null;
 $('cam').onclick=()=>{onCode=null;startCam()};
@@ -226,6 +253,7 @@ const docName=()=>docInfo().n;
 function outBase(){const i=docInfo();return i.n?[i.n,i.d,'факт'].filter(Boolean).join('_'):'revizia_'+new Date().toISOString().slice(0,10)}
 function updName(){$('fname').textContent='Файл будет назван: '+outBase()+'.csv'}
 // shortage / match / surplus (by real quantities, whatever the sign formula is)
+function dlt(i){const c=S.counts[i];return c===undefined?null:Math.round((c+num(S.bad[i])-num(S.rows[i][S.c.st]))*1000)/1000}
 function stOf(i){const c=S.counts[i];if(c===undefined)return;const d=Math.round((c+num(S.bad[i])-num(S.rows[i][S.c.st]))*1000)/1000;return d===0?0:d<0?-1:1}
 // difference formula
 function diffOf(i){const c=S.counts[i];if(c===undefined)return;const t=c+num(S.bad[i]),st=num(S.rows[i][S.c.st]);return $('dfm').value==='b'?t-st:st-t}
